@@ -1,4 +1,4 @@
-# One Piece RPG 3D v1.6.0
+# One Piece RPG 3D v1.7.0
 
 Atualização de jogabilidade, controles touch e exploração para Android.
 
@@ -37,5 +37,14 @@ Atualização de jogabilidade, controles touch e exploração para Android.
 - bases das ilhas com aparência concreta;
 - habilidade inicial de vários murros removida da interface;
 - fruta de gelo com 6 skills visíveis e cada outra fruta com seu próprio conjunto de poderes.
+- cada fruta comida libera exatamente 6 botões de poderes;
+- compra de fruta pergunta se o jogador quer guardar ou comer;
+- inventário para guardar e comer frutas posteriormente;
+- skill Deslize de Gelo permite atravessar o mar deslizando por 2 minutos;
+- poderes comuns são enfraquecidos pela maldição do mar;
+- grama com deformação temporária sob o jogador;
+- câmera alternável entre primeira e terceira pessoa;
+- inimigos com corpo humanoide e animação de corrida;
+- joystick e botão de pulo corrigidos.
 
 > Para distribuição pública, gere uma nova exportação assinada com uma keystore de produção própria.

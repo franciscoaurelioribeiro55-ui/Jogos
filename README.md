@@ -14,7 +14,7 @@ O projeto inclui a configuração base para Android arm64-v8a. O APK de testes �
 
 Não são usados assets comerciais ou downloads externos.
 
-## Sistemas da versão 1.6.0
+## Sistemas da versão 1.7.0
 
 A versão inclui tudo da 1.2.0 e acrescenta:
 
@@ -47,3 +47,12 @@ A versão inclui tudo da 1.2.0 e acrescenta:
 - base dos solos com aparência concreta e sem afundamento do personagem;
 - Ventilador removido da interface inicial;
 - frutas com conjuntos próprios de poderes: 6 skills para Gelo e listas específicas para Fogo, Magma e Lava.
+- grama interativa que amassa sob os pés e retorna ao sair;
+- botão de pulo corrigido e joystick circular sem conflito de toque;
+- seis botões de skills aparecem quando uma fruta é comida;
+- compra de fruta com escolha entre guardar no inventário ou comer;
+- inventário persistente para frutas guardadas;
+- alternância entre câmera em terceira e primeira pessoa;
+- inimigos humanoides com cabeça, rosto, braços, pernas, pés e animação de corrida;
+- deslize de gelo sobre o mar com duração de 2 minutos;
+- maldição do mar: poderes comuns perdem força enquanto o usuário está na água.

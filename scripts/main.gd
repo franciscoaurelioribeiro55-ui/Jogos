@@ -72,12 +72,23 @@ var camera_drag_start := Vector2.ZERO
 var camera_last_pos := Vector2.ZERO
 var current_fruit := "gomu"
 var current_weapon := "punho"
+var first_person := false
+var view_button: Button
+var grass_blades: Array[MeshInstance3D] = []
+var inventory: Array[String] = []
+var pending_fruit := ""
+var fruit_choice_panel: Panel
+var skills_panel: Panel
+var skill_buttons: Array[Button] = []
+var inventory_button: Button
+var inventory_panel: Panel
+var ice_slide_time := 0.0
 var fruit_vendor_position := Vector3(28, 1.5, -124)
 var fruit_catalog := {
-    "fogo": {"name": "Mera Mera — Fogo", "cost": 1200, "mult": 2.5, "color": Color("#ff6a2a"), "skills": ["Pistola de Fogo", "Lança de Fogo", "Muralha Flamejante", "Chuva de Brasas", "Explosão Solar"]},
-    "gelo": {"name": "Hie Hie — Gelo", "cost": 1800, "mult": 3.0, "color": Color("#75dfff"), "skills": ["Lança de Gelo", "Piso Congelado", "Pássaro de Gelo", "Tempo de Gelo", "Muralha Glacial", "Era do Gelo"]},
-    "magma": {"name": "Magu Magu — Magma", "cost": 3000, "mult": 4.0, "color": Color("#ef3b22"), "skills": ["Punho de Magma", "Cão de Magma", "Chuva Vulcânica", "Meteoro de Magma"]},
-    "lava": {"name": "Lava — Vulcão", "cost": 4500, "mult": 5.0, "color": Color("#ffb51b"), "skills": ["Jato de Lava", "Ruptura Vulcânica", "Onda de Lava", "Vulcão Supremo", "Inferno"]}
+    "fogo": {"name": "Mera Mera — Fogo", "cost": 1200, "mult": 2.5, "color": Color("#ff6a2a"), "skills": ["Pistola de Fogo", "Lança de Fogo", "Muralha Flamejante", "Chuva de Brasas", "Explosão Solar", "Inferno Rubro"]},
+    "gelo": {"name": "Hie Hie — Gelo", "cost": 1800, "mult": 3.0, "color": Color("#75dfff"), "skills": ["Deslize de Gelo", "Lança de Gelo", "Pássaro de Gelo", "Tempo de Gelo", "Muralha Glacial", "Era do Gelo"]},
+    "magma": {"name": "Magu Magu — Magma", "cost": 3000, "mult": 4.0, "color": Color("#ef3b22"), "skills": ["Punho de Magma", "Cão de Magma", "Chuva Vulcânica", "Meteoro de Magma", "Armadura Magmática", "Erupção Suprema"]},
+    "lava": {"name": "Lava — Vulcão", "cost": 4500, "mult": 5.0, "color": Color("#ffb51b"), "skills": ["Jato de Lava", "Ruptura Vulcânica", "Onda de Lava", "Vulcão Supremo", "Inferno", "Rei do Vulcão"]}
 }
 var weapon_catalog := {
     "espada_inicial": {"name": "Espada Inicial", "cost": 200, "skills": 1, "color": Color("#b9c4d0")},
@@ -185,7 +196,12 @@ func _process(delta: float) -> void:
         if jump_timer <= 0.0:
             jumping = false
             player.position.y = GROUND_Y
+    if ice_slide_time > 0.0:
+        ice_slide_time -= delta
+        if ice_slide_time <= 0.0:
+            _toast("O deslize de gelo terminou.")
     _update_player(delta)
+    _update_grass(delta)
     _update_enemies(delta)
     _update_camera(delta)
     _update_ui()
@@ -275,6 +291,7 @@ func _build_world() -> void:
             var blade_pos := center + Vector3(cos(grass_angle) * grass_dist, 1.45, sin(grass_angle) * grass_dist)
             var blade := _mesh_cylinder(0.11, 0.72 + float(grass_i % 3) * 0.12, Color("#8de47d"), blade_pos)
             blade.rotation_degrees.z = float((grass_i * 17) % 22 - 11)
+            grass_blades.append(blade)
         for patch_i in range(2):
             var grass_patch := Sprite3D.new()
             grass_patch.texture = load("res://assets/grass_patch.png")
@@ -442,8 +459,14 @@ func _spawn_enemies() -> void:
         enemy.add_child(shape)
         var body := _mesh_cylinder(0.58, 2.2, Color("#b22d5a") if island_index >= 3 else (Color("#6c3da8") if i % 2 == 0 else Color("#263b70")), Vector3.ZERO, enemy)
         _mesh_sphere(0.5, Color("#b87962") if i % 2 == 0 else Color("#d09a79"), Vector3(0, 1.35, 0), enemy)
-        _mesh_box(Vector3(0.22, 1.1, 0.22), Color("#b87962"), Vector3(-0.72, 0, 0), enemy)
-        _mesh_box(Vector3(0.22, 1.1, 0.22), Color("#b87962"), Vector3(0.72, 0, 0), enemy)
+        var enemy_left_arm := _mesh_box(Vector3(0.22, 1.1, 0.22), Color("#b87962"), Vector3(-0.72, 0, 0), enemy)
+        var enemy_right_arm := _mesh_box(Vector3(0.22, 1.1, 0.22), Color("#b87962"), Vector3(0.72, 0, 0), enemy)
+        var enemy_left_leg := _mesh_box(Vector3(0.28, 1.15, 0.28), Color("#263b70"), Vector3(-0.3, -1.0, 0), enemy)
+        var enemy_right_leg := _mesh_box(Vector3(0.28, 1.15, 0.28), Color("#263b70"), Vector3(0.3, -1.0, 0), enemy)
+        _mesh_box(Vector3(0.38, 0.18, 0.65), Color("#1b2038"), Vector3(-0.3, -1.62, -0.15), enemy)
+        _mesh_box(Vector3(0.38, 0.18, 0.65), Color("#1b2038"), Vector3(0.3, -1.62, -0.15), enemy)
+        _mesh_sphere(0.1, Color("#18151b"), Vector3(-0.2, 1.42, -0.46), enemy)
+        _mesh_sphere(0.1, Color("#18151b"), Vector3(0.2, 1.42, -0.46), enemy)
         var hp_node := Label3D.new()
         hp_node.text = "LV." + str(max(20 + island_index * 20, island_required_level[island_index]))
         hp_node.font_size = 22
@@ -453,7 +476,7 @@ func _spawn_enemies() -> void:
         enemy.add_child(hp_node)
         var enemy_hp := 60 + island_index * 30
         if island_index >= 3: enemy_hp = island_required_level[island_index] * 4
-        enemies.append({"node": enemy, "hp": enemy_hp, "max_hp": enemy_hp, "cooldown": randf_range(0.4, 1.8), "home": center, "alive": true, "respawn": 0.0, "mesh": body, "required": island_required_level[island_index]})
+        enemies.append({"node": enemy, "hp": enemy_hp, "max_hp": enemy_hp, "cooldown": randf_range(0.4, 1.8), "home": center, "alive": true, "respawn": 0.0, "mesh": body, "required": island_required_level[island_index], "left_arm": enemy_left_arm, "right_arm": enemy_right_arm, "left_leg": enemy_left_leg, "right_leg": enemy_right_leg, "run": randf_range(0.0, 6.2)})
 
 func _setup_camera() -> void:
     camera = Camera3D.new()
@@ -496,11 +519,14 @@ func _update_player(delta: float) -> void:
     else:
         var next_position := player.position + dir * PLAYER_SPEED * delta
         var on_land := _is_land_position(next_position)
-        player.velocity = dir * (PLAYER_SPEED if on_land else PLAYER_SPEED * 0.58)
+        var move_speed := PLAYER_SPEED if on_land else PLAYER_SPEED * 0.58
+        if ice_slide_time > 0.0:
+            move_speed = PLAYER_SPEED * 1.35
+        player.velocity = dir * move_speed
         player.move_and_slide()
-        if _is_land_position(player.position):
+        if _is_land_position(player.position) and not jumping and not flying:
             player.position.y = GROUND_Y
-        else:
+        elif not jumping and not flying:
             player.position.y = 1.15
             if dir.length() > 0.1: _toast("Nadando até a próxima ilha...")
     if dir.length() > 0.1:
@@ -526,6 +552,17 @@ func _is_water_position(pos: Vector3) -> bool:
         if Vector2(pos.x - islands[i].x, pos.z - islands[i].z).length() <= island_radius:
             return false
     return true
+
+func _update_grass(delta: float) -> void:
+    if player == null: return
+    for blade in grass_blades:
+        if not is_instance_valid(blade): continue
+        var distance := blade.global_position.distance_to(player.global_position)
+        var target_bend := 0.0
+        if distance < 2.5:
+            target_bend = clampf((2.5 - distance) / 2.5, 0.0, 1.0) * 62.0
+        blade.rotation_degrees.x = move_toward(blade.rotation_degrees.x, target_bend, delta * 120.0)
+        blade.scale.y = move_toward(blade.scale.y, 1.0 - target_bend / 180.0, delta * 2.5)
 
 func _toggle_boat() -> void:
     if not game_started: return
@@ -583,6 +620,11 @@ func _update_enemies(delta: float) -> void:
             node.velocity = Vector3(dir.x, 0, dir.z) * 2.0
             node.move_and_slide()
             node.rotation.y = atan2(dir.x, dir.z)
+            e["run"] = float(e["run"]) + delta * 8.0
+            e["left_leg"].rotation.x = sin(float(e["run"])) * 0.55
+            e["right_leg"].rotation.x = -sin(float(e["run"])) * 0.55
+            e["left_arm"].rotation.x = -sin(float(e["run"])) * 0.35
+            e["right_arm"].rotation.x = sin(float(e["run"])) * 0.35
         if dist < 2.7 and e["cooldown"] <= 0:
             e["cooldown"] = 1.5
             hp = max(0, hp - 6)
@@ -645,6 +687,11 @@ func _skill_effect(forward: Vector3) -> void:
 
 func _update_camera(delta: float) -> void:
     if camera == null: return
+    if first_person:
+        var eye := player.global_position + Vector3(0, 2.0, 0)
+        camera.position = camera.position.lerp(eye, delta * 8.0)
+        camera.look_at(eye + (-player.global_transform.basis.z * 18.0) + Vector3(0, 0.2, 0))
+        return
     var distance := 38.0
     var offset := Vector3(sin(camera_yaw) * distance, 27.0 + sin(camera_pitch + 0.78) * 12.0, cos(camera_yaw) * distance)
     var target := player.position + offset
@@ -765,6 +812,8 @@ func _setup_ui() -> void:
     fruit_button.pressed.connect(_toggle_fruit_menu)
     layer.add_child(fruit_button)
     _setup_fruit_menu(layer, vp)
+    _setup_fruit_choice(layer, vp)
+    _setup_skills_panel(layer, vp)
     weapon_button = Button.new()
     weapon_button.text = "ARMAS"
     weapon_button.position = Vector2(vp.x - 190, 345)
@@ -773,7 +822,28 @@ func _setup_ui() -> void:
     weapon_button.pressed.connect(_toggle_weapon_menu)
     layer.add_child(weapon_button)
     _setup_weapon_menu(layer, vp)
+    inventory_button = Button.new()
+    inventory_button.text = "INVENTÁRIO"
+    inventory_button.position = Vector2(vp.x - 190, 395)
+    inventory_button.size = Vector2(165, 42)
+    _style_button(inventory_button, Color("#3d536d"), Color("#5e86aa"))
+    inventory_button.pressed.connect(_toggle_inventory)
+    layer.add_child(inventory_button)
+    _setup_inventory_panel(layer, vp)
+    view_button = Button.new()
+    view_button.text = "1ª PESSOA"
+    view_button.position = Vector2(vp.x - 190, 445)
+    view_button.size = Vector2(165, 42)
+    _style_button(view_button, Color("#38466f"), Color("#6079bd"))
+    view_button.pressed.connect(_toggle_view)
+    layer.add_child(view_button)
     _setup_start_menu()
+
+func _toggle_view() -> void:
+    first_person = not first_person
+    if view_button:
+        view_button.text = "3ª PESSOA" if first_person else "1ª PESSOA"
+    _toast("Câmera em primeira pessoa." if first_person else "Câmera em terceira pessoa.")
 
 func _ui_box(background: Color, border: Color, radius: int) -> StyleBoxFlat:
     var box := StyleBoxFlat.new()
@@ -908,9 +978,141 @@ func _buy_fruit(fruit_id: String) -> void:
         _toast("Dinheiro insuficiente! Derrote NPCs para ganhar ฿.")
         return
     coins -= int(fruit["cost"])
-    current_fruit = fruit_id
     if fruit_menu: fruit_menu.visible = false
-    _toast("Comprou " + str(fruit["name"]) + "! " + ", ".join(fruit["skills"]))
+    pending_fruit = fruit_id
+    if fruit_choice_panel: fruit_choice_panel.visible = true
+
+func _setup_fruit_choice(layer: CanvasLayer, vp: Vector2) -> void:
+    fruit_choice_panel = Panel.new()
+    fruit_choice_panel.position = Vector2(vp.x * 0.5 - 220, vp.y * 0.5 - 130)
+    fruit_choice_panel.size = Vector2(440, 260)
+    fruit_choice_panel.add_theme_stylebox_override("panel", _ui_box(Color(0.03, 0.07, 0.12, 0.98), Color("#ffe36d"), 22))
+    fruit_choice_panel.visible = false
+    layer.add_child(fruit_choice_panel)
+    var title := Label.new()
+    title.name = "ChoiceTitle"
+    title.text = "FRUTA COMPRADA"
+    title.position = Vector2(20, 25)
+    title.size = Vector2(400, 60)
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 24)
+    fruit_choice_panel.add_child(title)
+    var store := Button.new()
+    store.text = "GUARDAR NO INVENTÁRIO"
+    store.position = Vector2(25, 125)
+    store.size = Vector2(185, 64)
+    _style_button(store, Color("#3d536d"), Color("#5e86aa"))
+    store.pressed.connect(_store_pending_fruit)
+    fruit_choice_panel.add_child(store)
+    var eat := Button.new()
+    eat.text = "COMER E USAR POWERS"
+    eat.position = Vector2(230, 125)
+    eat.size = Vector2(185, 64)
+    _style_button(eat, Color("#a24a2d"), Color("#df7543"))
+    eat.pressed.connect(_eat_pending_fruit)
+    fruit_choice_panel.add_child(eat)
+
+func _store_pending_fruit() -> void:
+    if pending_fruit == "": return
+    inventory.append(pending_fruit)
+    _toast("Fruta guardada no inventário.")
+    pending_fruit = ""
+    fruit_choice_panel.visible = false
+
+func _eat_pending_fruit() -> void:
+    if pending_fruit == "": return
+    current_fruit = pending_fruit
+    var eaten: Dictionary = fruit_catalog[current_fruit]
+    pending_fruit = ""
+    fruit_choice_panel.visible = false
+    _show_fruit_skills()
+    _toast("Comeu " + str(eaten["name"]) + ": " + ", ".join(eaten["skills"]))
+
+func _setup_skills_panel(layer: CanvasLayer, vp: Vector2) -> void:
+    skills_panel = Panel.new()
+    skills_panel.position = Vector2(vp.x * 0.5 - 270, vp.y - 125)
+    skills_panel.size = Vector2(540, 105)
+    skills_panel.add_theme_stylebox_override("panel", _ui_box(Color(0.02, 0.04, 0.08, 0.9), Color("#75dfff"), 18))
+    skills_panel.visible = false
+    layer.add_child(skills_panel)
+
+func _show_fruit_skills() -> void:
+    if skills_panel == null: return
+    for b in skill_buttons:
+        b.queue_free()
+    skill_buttons.clear()
+    var skills: Array = fruit_catalog[current_fruit]["skills"]
+    for i in skills.size():
+        var b := Button.new()
+        b.text = str(i + 1) + ". " + str(skills[i])
+        b.position = Vector2(8 + (i % 3) * 177, 8 + (i / 3) * 48)
+        b.size = Vector2(168, 40)
+        _style_button(b, fruit_catalog[current_fruit]["color"].darkened(0.42), fruit_catalog[current_fruit]["color"])
+        b.pressed.connect(func(): _use_fruit_skill(i))
+        skills_panel.add_child(b)
+        skill_buttons.append(b)
+    skills_panel.visible = true
+
+func _use_fruit_skill(index: int) -> void:
+    if not game_started or current_fruit == "gomu": return
+    if not _is_land_position(player.position) and not (current_fruit == "gelo" and index == 0):
+        _toast("A maldição do mar enfraquece a fruta!")
+        return
+    if current_fruit == "gelo" and index == 0:
+        ice_slide_time = 120.0
+        _toast("Deslize de gelo ativado por 2 minutos!")
+        return
+    var forward := -player.global_transform.basis.z
+    _skill_effect(forward)
+    var damage := 60.0 * float(fruit_catalog[current_fruit]["mult"])
+    for e in enemies:
+        if e["alive"] and e["node"].global_position.distance_to(player.global_position) < 11.0:
+            e["hp"] = int(e["hp"]) - int(damage)
+    _toast("Skill " + str(index + 1) + " ativada!")
+
+func _setup_inventory_panel(layer: CanvasLayer, vp: Vector2) -> void:
+    inventory_panel = Panel.new()
+    inventory_panel.position = Vector2(vp.x * 0.5 - 210, vp.y * 0.5 - 180)
+    inventory_panel.size = Vector2(420, 360)
+    inventory_panel.add_theme_stylebox_override("panel", _ui_box(Color(0.03, 0.05, 0.10, 0.98), Color("#75dfff"), 20))
+    inventory_panel.visible = false
+    layer.add_child(inventory_panel)
+
+func _toggle_inventory() -> void:
+    if inventory_panel == null: return
+    inventory_panel.visible = not inventory_panel.visible
+    if inventory_panel.visible:
+        for child in inventory_panel.get_children(): child.queue_free()
+        var title := Label.new()
+        title.text = "INVENTÁRIO DE FRUTAS"
+        title.position = Vector2(20, 18)
+        title.size = Vector2(380, 42)
+        title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        title.add_theme_font_size_override("font_size", 21)
+        inventory_panel.add_child(title)
+        if inventory.is_empty():
+            var empty := Label.new()
+            empty.text = "Nenhuma fruta guardada."
+            empty.position = Vector2(20, 90)
+            inventory_panel.add_child(empty)
+        else:
+            for i in inventory.size():
+                var fruit_id := inventory[i]
+                var fruit = fruit_catalog[fruit_id]
+                var b := Button.new()
+                b.text = str(fruit["name"]) + " — COMER"
+                b.position = Vector2(25, 75 + i * 56)
+                b.size = Vector2(370, 44)
+                _style_button(b, fruit["color"].darkened(0.45), fruit["color"])
+                b.pressed.connect(func(): _eat_inventory_fruit(fruit_id))
+                inventory_panel.add_child(b)
+
+func _eat_inventory_fruit(fruit_id: String) -> void:
+    if fruit_id in inventory: inventory.erase(fruit_id)
+    current_fruit = fruit_id
+    inventory_panel.visible = false
+    _show_fruit_skills()
+    _toast("Fruta comida! Seis poderes liberados.")
 
 func _setup_weapon_menu(layer: CanvasLayer, vp: Vector2) -> void:
     weapon_menu = Panel.new()
@@ -962,7 +1164,7 @@ func _buy_weapon(weapon_id: String) -> void:
 
 func _save_game() -> void:
     if not game_started or player == null: return
-    var data := {"faction": faction, "level": level, "kills": kills, "coins": coins, "hp": hp, "max_hp": max_hp, "x": player.position.x, "y": player.position.y, "z": player.position.z, "on_boat": on_boat, "weapon": current_weapon, "version": 3}
+    var data := {"faction": faction, "level": level, "kills": kills, "coins": coins, "hp": hp, "max_hp": max_hp, "x": player.position.x, "y": player.position.y, "z": player.position.z, "on_boat": on_boat, "weapon": current_weapon, "fruit": current_fruit, "inventory": inventory, "version": 4}
     var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
     if file:
         file.store_string(JSON.stringify(data))
@@ -984,6 +1186,8 @@ func _load_game() -> void:
     hp = int(data.get("hp", 220))
     max_hp = int(data.get("max_hp", 220))
     current_weapon = str(data.get("weapon", "punho"))
+    current_fruit = str(data.get("fruit", "gomu"))
+    inventory = data.get("inventory", [])
     player.position = Vector3(float(data.get("x", pirate_spawn.x)), float(data.get("y", GROUND_Y)), float(data.get("z", pirate_spawn.z)))
     game_started = true
     player.visible = true
@@ -1035,9 +1239,7 @@ func _unhandled_input(event: InputEvent) -> void:
         else:
             var delta: Vector2 = event.position - touch_start
             camera_dragging = false
-            if delta.length() > 20 and event.position.x < 500:
-                joystick = delta.normalized()
-            elif delta.length() < 20 and event.position.x > 500:
+            if delta.length() < 20 and event.position.x > 500:
                 _attack()
     elif event is InputEventScreenDrag:
         if camera_dragging:
@@ -1045,6 +1247,3 @@ func _unhandled_input(event: InputEvent) -> void:
             camera_yaw -= camera_delta.x * 0.012
             camera_pitch = clampf(camera_pitch - camera_delta.y * 0.006, -1.15, -0.35)
             camera_last_pos = event.position
-        elif event.position.x < 500:
-            var delta: Vector2 = event.position - touch_start
-            joystick = delta.limit_length(90.0) / 90.0
