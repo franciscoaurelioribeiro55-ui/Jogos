@@ -1,0 +1,341 @@
+extends Node3D
+## One Piece RPG 3D - vertical slice mobile
+## Mundo procedural para manter o projeto leve e sem assets externos.
+
+const WORLD_SIZE := 180.0
+const PLAYER_SPEED := 11.0
+const ATTACK_RANGE := 5.2
+const ATTACK_COOLDOWN := 0.55
+
+var player: CharacterBody3D
+var player_mesh: MeshInstance3D
+var camera: Camera3D
+var enemies: Array[Dictionary] = []
+var islands: Array[Vector3] = [Vector3(-48, 0, -34), Vector3(8, 0, -42), Vector3(55, 0, -25), Vector3(-58, 0, 18), Vector3(0, 0, 18), Vector3(57, 0, 24), Vector3(-18, 0, 58), Vector3(42, 0, 60)]
+var joystick := Vector2.ZERO
+var touch_start := Vector2.ZERO
+var attack_timer := 0.0
+var attack_flash := 0.0
+var coins := 15000
+var level := 6
+var kills := 0
+var hp := 220
+var max_hp := 220
+var status_label: Label
+var hp_bar: ProgressBar
+var level_label: Label
+var attack_button: Button
+var toast: Label
+var camera_shake := 0.0
+
+func _ready() -> void:
+    _setup_environment()
+    _build_world()
+    _spawn_player()
+    _spawn_enemies()
+    _setup_camera()
+    _setup_ui()
+    _toast("Bem-vindo à Grand Line 3D!")
+
+func _process(delta: float) -> void:
+    attack_timer = maxf(0.0, attack_timer - delta)
+    attack_flash = maxf(0.0, attack_flash - delta)
+    camera_shake = maxf(0.0, camera_shake - delta)
+    _update_player(delta)
+    _update_enemies(delta)
+    _update_camera(delta)
+    _update_ui()
+
+func _setup_environment() -> void:
+    var env := WorldEnvironment.new()
+    var e := Environment.new()
+    e.background_mode = Environment.BG_COLOR
+    e.background_color = Color("#07192d")
+    e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    e.ambient_light_color = Color("#8bb8d5")
+    e.ambient_light_energy = 0.7
+    e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.environment = e
+    add_child(env)
+    var sun := DirectionalLight3D.new()
+    sun.rotation_degrees = Vector3(-55, -25, 0)
+    sun.light_color = Color("#ffe5b0")
+    sun.light_energy = 1.4
+    sun.shadow_enabled = true
+    add_child(sun)
+
+func _mat(color: Color, roughness := 0.75, emission := Color.TRANSPARENT) -> StandardMaterial3D:
+    var m := StandardMaterial3D.new()
+    m.albedo_color = color
+    m.roughness = roughness
+    if emission != Color.TRANSPARENT:
+        m.emission_enabled = true
+        m.emission = emission
+        m.emission_energy_multiplier = 1.8
+    return m
+
+func _mesh_box(size: Vector3, color: Color, pos: Vector3, parent: Node3D = self) -> MeshInstance3D:
+    var n := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    n.mesh = mesh
+    n.material_override = _mat(color)
+    n.position = pos
+    parent.add_child(n)
+    return n
+
+func _mesh_cylinder(radius: float, height: float, color: Color, pos: Vector3, parent: Node3D = self) -> MeshInstance3D:
+    var n := MeshInstance3D.new()
+    var mesh := CylinderMesh.new()
+    mesh.top_radius = radius
+    mesh.bottom_radius = radius * 1.05
+    mesh.height = height
+    mesh.radial_segments = 32
+    n.mesh = mesh
+    n.material_override = _mat(color)
+    n.position = pos
+    parent.add_child(n)
+    return n
+
+func _build_world() -> void:
+    _mesh_box(Vector3(WORLD_SIZE, 0.35, WORLD_SIZE), Color("#1476a6"), Vector3(0, -1.0, 0))
+    for x in range(-80, 81, 10):
+        for z in range(-80, 81, 10):
+            if (x + z) % 20 == 0:
+                var foam := _mesh_box(Vector3(2.5, 0.08, 0.22), Color("#63c4d0"), Vector3(x, -0.76, z))
+                foam.rotation_degrees.y = float((x * 7 + z * 3) % 35)
+    for i in islands.size():
+        var center: Vector3 = islands[i]
+        var radius := 13.0 + float((i * 3) % 5)
+        _mesh_cylinder(radius, 1.2, Color("#d8b36a"), center + Vector3(0, -0.35, 0))
+        _mesh_cylinder(radius * 0.84, 1.0, Color("#3d9a55"), center + Vector3(0, 0.45, 0))
+        for tree_i in range(3 + i % 3):
+            var angle := float(tree_i) * 2.1 + i
+            var p := center + Vector3(cos(angle) * radius * 0.48, 2.2, sin(angle) * radius * 0.48)
+            _mesh_cylinder(0.32, 2.4, Color("#6b3f25"), p)
+            _mesh_cylinder(1.35, 1.5, Color("#1d713d"), p + Vector3(0, 1.6, 0))
+        _mesh_box(Vector3(5.5, 0.35, 3.0), Color("#8c5a30"), center + Vector3(radius * 0.72, 0.3, radius * 0.48))
+        _mesh_box(Vector3(0.22, 2.4, 0.22), Color("#5b371d"), center + Vector3(radius * 0.72, 1.4, radius * 0.48))
+        _mesh_box(Vector3(2.0, 1.2, 0.12), Color("#f5dfad"), center + Vector3(radius * 0.72, 2.0, radius * 0.48))
+        var title := Label3D.new()
+        title.text = str(i + 1) + ". " + ["Foosha", "Shells", "Orange", "Syrup", "Baratie", "Arlong", "Loguetown", "Armas"][i]
+        title.font_size = 32
+        title.outline_size = 8
+        title.modulate = Color("#fff0bd")
+        title.position = center + Vector3(0, 5.0, 0)
+        title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+        add_child(title)
+
+func _spawn_player() -> void:
+    player = CharacterBody3D.new()
+    player.position = islands[0] + Vector3(0, 1.6, 0)
+    add_child(player)
+    var shape := CollisionShape3D.new()
+    var capsule := CapsuleShape3D.new()
+    capsule.radius = 0.65
+    capsule.height = 2.8
+    shape.shape = capsule
+    player.add_child(shape)
+    player_mesh = _mesh_cylinder(0.68, 2.6, Color("#d93431"), Vector3(0, 0, 0), player)
+    var hat := _mesh_cylinder(0.95, 0.22, Color("#e3c24b"), Vector3(0, 1.45, 0), player)
+    var brim := _mesh_cylinder(1.25, 0.12, Color("#e3c24b"), Vector3(0, 1.28, 0), player)
+    var shorts := _mesh_box(Vector3(1.0, 0.7, 0.85), Color("#3458ad"), Vector3(0, -1.0, 0), player)
+    _mesh_box(Vector3(0.15, 0.2, 1.35), Color("#f5e0b4"), Vector3(0, 0.45, -0.64), player)
+
+func _spawn_enemies() -> void:
+    for i in range(18):
+        var island_index := 1 + i % 7
+        var center: Vector3 = islands[island_index]
+        var angle := float(i) * 1.93
+        var enemy := CharacterBody3D.new()
+        enemy.position = center + Vector3(cos(angle) * (4.0 + i % 6), 1.2, sin(angle) * (4.0 + i % 6))
+        add_child(enemy)
+        var shape := CollisionShape3D.new()
+        var capsule := CapsuleShape3D.new()
+        capsule.radius = 0.55
+        capsule.height = 2.2
+        shape.shape = capsule
+        enemy.add_child(shape)
+        var body := _mesh_cylinder(0.58, 2.2, Color("#6c3da8") if i % 2 == 0 else Color("#263b70"), Vector3.ZERO, enemy)
+        var hp_node := Label3D.new()
+        hp_node.text = "LV." + str(20 + island_index * 20)
+        hp_node.font_size = 22
+        hp_node.modulate = Color("#ffb2a8")
+        hp_node.position = Vector3(0, 1.8, 0)
+        hp_node.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+        enemy.add_child(hp_node)
+        enemies.append({"node": enemy, "hp": 60 + island_index * 30, "max_hp": 60 + island_index * 30, "cooldown": randf_range(0.4, 1.8), "home": center, "alive": true, "respawn": 0.0, "mesh": body})
+
+func _setup_camera() -> void:
+    camera = Camera3D.new()
+    camera.position = Vector3(0, 30, 28)
+    camera.rotation_degrees = Vector3(-48, 0, 0)
+    camera.current = true
+    add_child(camera)
+
+func _update_player(delta: float) -> void:
+    if player == null: return
+    var input_vec := Vector2.ZERO
+    if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): input_vec.x -= 1.0
+    if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): input_vec.x += 1.0
+    if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): input_vec.y -= 1.0
+    if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): input_vec.y += 1.0
+    if input_vec.length() < 0.1: input_vec = joystick
+    if input_vec.length() > 1.0: input_vec = input_vec.normalized()
+    var dir := Vector3(input_vec.x, 0, input_vec.y)
+    player.velocity = dir * PLAYER_SPEED
+    player.move_and_slide()
+    player.position.x = clampf(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
+    player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
+    if dir.length() > 0.1:
+        player.rotation.y = lerp_angle(player.rotation.y, atan2(dir.x, dir.z), delta * 12.0)
+        player_mesh.rotation.z = sin(Time.get_ticks_msec() * 0.01) * 0.06
+
+func _update_enemies(delta: float) -> void:
+    for e in enemies:
+        var node: CharacterBody3D = e["node"]
+        if not e["alive"]:
+            e["respawn"] = float(e["respawn"]) - delta
+            if e["respawn"] <= 0:
+                node.position = e["home"] + Vector3(randf_range(-5, 5), 1.2, randf_range(-5, 5))
+                e["hp"] = e["max_hp"]
+                e["alive"] = true
+                e["mesh"].visible = true
+            continue
+        e["cooldown"] = float(e["cooldown"]) - delta
+        var dist := node.position.distance_to(player.position)
+        if dist < 11.0 and dist > 2.4:
+            var dir := (player.position - node.position).normalized()
+            node.velocity = Vector3(dir.x, 0, dir.z) * 2.0
+            node.move_and_slide()
+            node.rotation.y = atan2(dir.x, dir.z)
+        if dist < 2.7 and e["cooldown"] <= 0:
+            e["cooldown"] = 1.5
+            hp = max(0, hp - 6)
+            _toast("Você sofreu dano!")
+            camera_shake = 0.15
+            if hp == 0: hp = max_hp
+
+func _attack() -> void:
+    if attack_timer > 0: return
+    attack_timer = ATTACK_COOLDOWN
+    attack_flash = 0.18
+    camera_shake = 0.12
+    var hit := false
+    var forward := -player.global_transform.basis.z
+    for e in enemies:
+        if not e["alive"]: continue
+        var node: Node3D = e["node"]
+        var offset: Vector3 = node.global_position - player.global_position
+        var distance := offset.length()
+        if distance <= ATTACK_RANGE and (distance < 2.0 or forward.dot(offset.normalized()) > 0.1):
+            e["hp"] = int(e["hp"]) - 35
+            hit = true
+            var flash: MeshInstance3D = e["mesh"]
+            flash.material_override = _mat(Color("#ffd54a"), 0.5, Color("#ff8427"))
+            get_tree().create_timer(0.12).timeout.connect(func(): if is_instance_valid(flash): flash.material_override = _mat(Color("#6c3da8")))
+            if e["hp"] <= 0:
+                e["alive"] = false
+                e["respawn"] = 4.0
+                e["mesh"].visible = false
+                kills += 1
+                coins += 250
+                level = 6 + kills / 3
+                max_hp = 220 + level * 16
+                hp = min(max_hp, hp + 40)
+    _toast("Gomu Gomu no Pistol!" if hit else "Ataque!")
+
+func _update_camera(delta: float) -> void:
+    if camera == null: return
+    var target := player.position + Vector3(0, 27, 25)
+    camera.position = camera.position.lerp(target, delta * 4.0)
+    camera.look_at(player.position + Vector3(0, 0.5, 0))
+    if camera_shake > 0:
+        camera.position += Vector3(randf_range(-camera_shake, camera_shake), randf_range(-camera_shake, camera_shake), 0)
+
+func _setup_ui() -> void:
+    var layer := CanvasLayer.new()
+    add_child(layer)
+    var panel := ColorRect.new()
+    panel.color = Color(0.02, 0.05, 0.12, 0.82)
+    panel.position = Vector2(18, 18)
+    panel.size = Vector2(330, 105)
+    layer.add_child(panel)
+    level_label = Label.new()
+    level_label.position = Vector2(32, 28)
+    level_label.add_theme_font_size_override("font_size", 22)
+    layer.add_child(level_label)
+    hp_bar = ProgressBar.new()
+    hp_bar.position = Vector2(32, 62)
+    hp_bar.size = Vector2(290, 20)
+    hp_bar.show_percentage = false
+    layer.add_child(hp_bar)
+    status_label = Label.new()
+    status_label.position = Vector2(32, 135)
+    status_label.add_theme_color_override("font_color", Color("#ffe8a0"))
+    status_label.add_theme_font_size_override("font_size", 18)
+    layer.add_child(status_label)
+    toast = Label.new()
+    toast.position = Vector2(0, 24)
+    toast.size = Vector2(1280, 50)
+    toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    toast.add_theme_font_size_override("font_size", 26)
+    toast.add_theme_color_override("font_color", Color("#fff1a3"))
+    layer.add_child(toast)
+    var hint := Label.new()
+    hint.text = "WASD / joystick  •  Espaço / ATACAR"
+    hint.position = Vector2(22, 675)
+    hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+    layer.add_child(hint)
+    attack_button = Button.new()
+    attack_button.text = "ATACAR"
+    attack_button.position = Vector2(1100, 575)
+    attack_button.size = Vector2(150, 100)
+    attack_button.add_theme_font_size_override("font_size", 24)
+    attack_button.pressed.connect(_attack)
+    layer.add_child(attack_button)
+    for data in [["◀", Vector2(45, 545), Vector2(70, 60), Vector2(-1, 0)], ["▶", Vector2(185, 545), Vector2(70, 60), Vector2(1, 0)], ["▲", Vector2(115, 485), Vector2(70, 60), Vector2(0, -1)], ["▼", Vector2(115, 605), Vector2(70, 60), Vector2(0, 1)]]:
+        var b := Button.new()
+        b.text = data[0]
+        b.position = data[1]
+        b.size = data[2]
+        b.add_theme_font_size_override("font_size", 24)
+        var v: Vector2 = data[3]
+        b.button_down.connect(func(): joystick = v)
+        b.button_up.connect(func(): joystick = Vector2.ZERO)
+        layer.add_child(b)
+
+func _update_ui() -> void:
+    if hp_bar == null: return
+    hp_bar.max_value = max_hp
+    hp_bar.value = hp
+    level_label.text = "LUFFY  •  LV. %d" % level
+    status_label.text = "HP %d/%d    ฿ %d    KOs %d" % [hp, max_hp, coins, kills]
+
+func _toast(text: String) -> void:
+    if toast == null: return
+    toast.text = text
+    toast.modulate = Color.WHITE
+    var tween := create_tween()
+    tween.tween_interval(1.4)
+    tween.tween_property(toast, "modulate", Color(1, 1, 1, 0), 0.8)
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+        _attack()
+        return
+    if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+        _attack()
+        return
+    if event is InputEventScreenTouch:
+        if event.pressed:
+            touch_start = event.position
+        else:
+            var delta: Vector2 = event.position - touch_start
+            if delta.length() > 20 and event.position.x < 500:
+                joystick = delta.normalized()
+            else:
+                _attack()
+    elif event is InputEventScreenDrag and event.position.x < 500:
+        var delta: Vector2 = event.position - touch_start
+        joystick = delta.limit_length(90.0) / 90.0
