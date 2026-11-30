@@ -14,7 +14,7 @@ O projeto inclui a configuração base para Android arm64-v8a. O APK de testes �
 
 Não são usados assets comerciais ou downloads externos.
 
-## Sistemas da versão 1.5.0
+## Sistemas da versão 1.6.0
 
 A versão inclui tudo da 1.2.0 e acrescenta:
 
@@ -41,3 +41,9 @@ A versão inclui tudo da 1.2.0 e acrescenta:
 - câmera orbitável por arrasto no lado direito da tela, mostrando frente e costas;
 - loja de armas com Espada Inicial (฿200), 3 Espadas do Zoro (฿1.700), Espada do Mihawk (฿10.000.000) e Estilingue do Usopp (฿100);
 - contador de skills por arma: 1, 3, 9 e 1 respectivamente.
+- oceano ampliado e ilhas mais distantes entre si;
+- travessia a nado liberada para alcançar outras ilhas;
+- personagem menor e mais corpulento, com altura de solo corrigida;
+- base dos solos com aparência concreta e sem afundamento do personagem;
+- Ventilador removido da interface inicial;
+- frutas com conjuntos próprios de poderes: 6 skills para Gelo e listas específicas para Fogo, Magma e Lava.

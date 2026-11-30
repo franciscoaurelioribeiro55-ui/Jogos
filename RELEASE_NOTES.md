@@ -1,4 +1,4 @@
-# One Piece RPG 3D v1.5.0
+# One Piece RPG 3D v1.6.0
 
 Atualização de jogabilidade, controles touch e exploração para Android.
 
@@ -30,5 +30,12 @@ Atualização de jogabilidade, controles touch e exploração para Android.
 - mira no centro da tela e câmera giratória por arrasto touch/mouse;
 - loja de armas com Espada Inicial ฿200, 3 Espadas do Zoro ฿1.700, Espada do Mihawk ฿10.000.000 e Estilingue do Usopp ฿100;
 - sistema de skills por arma, com 3 skills para as espadas do Zoro e 9 para a espada do Mihawk.
+- oceano maior, sem bloqueio invisível no deslocamento do jogador;
+- natação liberada para atravessar o mar até outras ilhas;
+- ilhas afastadas umas das outras para aumentar a exploração;
+- personagem menor e mais corpulento, com os pés corrigidos sobre o solo;
+- bases das ilhas com aparência concreta;
+- habilidade inicial de vários murros removida da interface;
+- fruta de gelo com 6 skills visíveis e cada outra fruta com seu próprio conjunto de poderes.
 
 > Para distribuição pública, gere uma nova exportação assinada com uma keystore de produção própria.

@@ -2,8 +2,9 @@ extends Node3D
 ## One Piece RPG 3D - vertical slice mobile
 ## Mundo procedural para manter o projeto leve e sem assets externos.
 
-const WORLD_SIZE := 260.0
+const WORLD_SIZE := 520.0
 const PLAYER_SPEED := 11.0
+const GROUND_Y := 2.9
 const ATTACK_RANGE := 5.2
 const ATTACK_COOLDOWN := 0.55
 const SAVE_PATH := "user://one_piece_rpg_save.json"
@@ -19,7 +20,7 @@ var visible_fist: MeshInstance3D
 var equipped_weapon: Node3D
 var camera: Camera3D
 var enemies: Array[Dictionary] = []
-var islands: Array[Vector3] = [Vector3(-58, 0, -48), Vector3(0, 0, -58), Vector3(58, 0, -42), Vector3(-74, 0, 8), Vector3(-25, 0, 5), Vector3(28, 0, 7), Vector3(75, 0, 10), Vector3(-68, 0, 64), Vector3(-22, 0, 62), Vector3(30, 0, 63), Vector3(77, 0, 67), Vector3(-2, 0, 92), Vector3(55, 0, 98)]
+var islands: Array[Vector3] = [Vector3(-120, 0, -105), Vector3(0, 0, -135), Vector3(125, 0, -100), Vector3(-175, 0, -5), Vector3(-70, 0, 0), Vector3(55, 0, 5), Vector3(175, 0, 0), Vector3(-165, 0, 105), Vector3(-60, 0, 115), Vector3(60, 0, 115), Vector3(170, 0, 120), Vector3(-5, 0, 195), Vector3(125, 0, 205)]
 var island_names: Array[String] = ["Vila Foosha", "Shells Town", "Vila Orange", "Ilha LV.200", "Ilha LV.200", "Ilha LV.200", "Ilha LV.300", "Ilha LV.300", "Ilha LV.300", "Ilha LV.700", "Ilha LV.700", "Ilha LV.700", "Ilha LV.700"]
 var island_required_level: Array[int] = [0, 0, 0, 200, 200, 200, 300, 300, 300, 700, 700, 700, 700]
 var joystick := Vector2.ZERO
@@ -42,8 +43,8 @@ var menu_layer: CanvasLayer
 var gameplay_layer: CanvasLayer
 var faction := "pirate"
 var game_started := false
-var marine_spawn := Vector3(-58, 0, -48)
-var pirate_spawn := Vector3(0, 0, -58)
+var marine_spawn := Vector3(-120, 0, -105)
+var pirate_spawn := Vector3(0, 0, -135)
 var boat: Node3D
 var on_boat := false
 var boat_button: Button
@@ -71,12 +72,12 @@ var camera_drag_start := Vector2.ZERO
 var camera_last_pos := Vector2.ZERO
 var current_fruit := "gomu"
 var current_weapon := "punho"
-var fruit_vendor_position := Vector3(13, 1.5, -47)
+var fruit_vendor_position := Vector3(28, 1.5, -124)
 var fruit_catalog := {
-    "fogo": {"name": "Mera Mera — Fogo", "cost": 1200, "mult": 2.5, "color": Color("#ff6a2a")},
-    "gelo": {"name": "Hie Hie — Gelo", "cost": 1800, "mult": 3.0, "color": Color("#75dfff")},
-    "magma": {"name": "Magu Magu — Magma", "cost": 3000, "mult": 4.0, "color": Color("#ef3b22")},
-    "lava": {"name": "Lava — Vulcão", "cost": 4500, "mult": 5.0, "color": Color("#ffb51b")}
+    "fogo": {"name": "Mera Mera — Fogo", "cost": 1200, "mult": 2.5, "color": Color("#ff6a2a"), "skills": ["Pistola de Fogo", "Lança de Fogo", "Muralha Flamejante", "Chuva de Brasas", "Explosão Solar"]},
+    "gelo": {"name": "Hie Hie — Gelo", "cost": 1800, "mult": 3.0, "color": Color("#75dfff"), "skills": ["Lança de Gelo", "Piso Congelado", "Pássaro de Gelo", "Tempo de Gelo", "Muralha Glacial", "Era do Gelo"]},
+    "magma": {"name": "Magu Magu — Magma", "cost": 3000, "mult": 4.0, "color": Color("#ef3b22"), "skills": ["Punho de Magma", "Cão de Magma", "Chuva Vulcânica", "Meteoro de Magma"]},
+    "lava": {"name": "Lava — Vulcão", "cost": 4500, "mult": 5.0, "color": Color("#ffb51b"), "skills": ["Jato de Lava", "Ruptura Vulcânica", "Onda de Lava", "Vulcão Supremo", "Inferno"]}
 }
 var weapon_catalog := {
     "espada_inicial": {"name": "Espada Inicial", "cost": 200, "skills": 1, "color": Color("#b9c4d0")},
@@ -176,14 +177,14 @@ func _process(delta: float) -> void:
         player.position.y = 5.0
         if flight_time <= 0.0:
             flying = false
-            player.position.y = 1.6
+            player.position.y = GROUND_Y
             _toast("O voo acabou!")
     elif jumping:
         jump_timer -= delta
-        player.position.y = 1.6 + sin((0.8 - jump_timer) / 0.8 * PI) * 3.2
+        player.position.y = GROUND_Y + sin((0.8 - jump_timer) / 0.8 * PI) * 3.2
         if jump_timer <= 0.0:
             jumping = false
-            player.position.y = 1.6
+            player.position.y = GROUND_Y
     _update_player(delta)
     _update_enemies(delta)
     _update_camera(delta)
@@ -255,8 +256,8 @@ func _mesh_sphere(radius: float, color: Color, pos: Vector3, parent: Node3D = se
 
 func _build_world() -> void:
     _mesh_box(Vector3(WORLD_SIZE, 0.35, WORLD_SIZE), Color("#1476a6"), Vector3(0, -1.0, 0))
-    for x in range(-80, 81, 10):
-        for z in range(-80, 81, 10):
+    for x in range(-240, 241, 10):
+        for z in range(-240, 241, 10):
             if (x + z) % 20 == 0:
                 var foam := _mesh_box(Vector3(2.5, 0.08, 0.22), Color("#63c4d0"), Vector3(x, -0.76, z))
                 foam.rotation_degrees.y = float((x * 7 + z * 3) % 35)
@@ -264,7 +265,7 @@ func _build_world() -> void:
         var center: Vector3 = islands[i]
         var radius := 24.0 + float((i * 3) % 8)
         var strong := i >= 3
-        var shore_color := Color("#8c5c55") if strong else (Color("#b9c8d7") if i == 0 else Color("#d8b36a"))
+        var shore_color := Color("#8f969b") if strong else (Color("#b8c1c5") if i == 0 else Color("#aeb6ad"))
         var grass_color := Color("#2f8f4e") if strong else (Color("#3f9f5b") if i == 0 else (Color("#4daf65") if i == 1 else Color("#55b866")))
         _mesh_cylinder(radius, 1.5, shore_color, center + Vector3(0, -0.35, 0))
         _mesh_cylinder(radius * 0.84, 1.2, grass_color, center + Vector3(0, 0.45, 0))
@@ -366,7 +367,7 @@ func _build_house(pos: Vector3, marine_house: bool) -> void:
 func _build_boats() -> void:
     boat = Node3D.new()
     boat.name = "PlayerBoat"
-    boat.position = pirate_spawn + Vector3(31, 0.2, 0)
+    boat.position = pirate_spawn + Vector3(34, 0.2, 0)
     add_child(boat)
     _mesh_box(Vector3(7.0, 0.7, 3.0), Color("#70401f"), Vector3.ZERO, boat)
     _mesh_box(Vector3(5.8, 0.45, 2.3), Color("#bb7436"), Vector3(0, 0.42, 0), boat)
@@ -382,13 +383,13 @@ func _build_boats() -> void:
 
 func _spawn_player() -> void:
     player = CharacterBody3D.new()
-    player.position = islands[0] + Vector3(0, 1.6, 0)
+    player.position = islands[0] + Vector3(0, GROUND_Y, 0)
     player.visible = false
     add_child(player)
     var shape := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
-    capsule.radius = 0.78
-    capsule.height = 3.6
+    capsule.radius = 0.72
+    capsule.height = 3.25
     shape.shape = capsule
     player.add_child(shape)
     player_mesh = _mesh_cylinder(0.82, 2.05, Color("#f2c52f"), Vector3(0, 0.45, 0), player)
@@ -423,7 +424,7 @@ func _spawn_player() -> void:
     player.add_child(player_right_leg)
     _mesh_cylinder(0.22, 1.45, Color("#d93431"), Vector3(0, -0.65, 0), player_right_leg)
     _mesh_box(Vector3(0.42, 0.22, 0.75), Color("#f0b58f"), Vector3(0, -1.38, -0.16), player_right_leg)
-    player.scale = Vector3(1.25, 1.25, 1.25)
+    player.scale = Vector3(0.82, 0.82, 0.82)
 
 func _spawn_enemies() -> void:
     for i in range(30):
@@ -491,17 +492,17 @@ func _update_player(delta: float) -> void:
             _toast("O barco não pode entrar na ilha.")
         boat.position.x = clampf(boat.position.x, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
         boat.position.z = clampf(boat.position.z, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
-        player.position = boat.position + Vector3(0, 1.6, 0)
+        player.position = boat.position + Vector3(0, GROUND_Y, 0)
     else:
         var next_position := player.position + dir * PLAYER_SPEED * delta
-        if _is_land_position(next_position):
-            player.velocity = dir * PLAYER_SPEED
-            player.move_and_slide()
+        var on_land := _is_land_position(next_position)
+        player.velocity = dir * (PLAYER_SPEED if on_land else PLAYER_SPEED * 0.58)
+        player.move_and_slide()
+        if _is_land_position(player.position):
+            player.position.y = GROUND_Y
         else:
-            player.velocity = Vector3.ZERO
-            if dir.length() > 0.1: _toast("A água é funda! Encontre um barco.")
-    player.position.x = clampf(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
-    player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
+            player.position.y = 1.15
+            if dir.length() > 0.1: _toast("Nadando até a próxima ilha...")
     if dir.length() > 0.1:
         player.rotation.y = lerp_angle(player.rotation.y, atan2(dir.x, dir.z), delta * 12.0)
         player_mesh.rotation.z = sin(Time.get_ticks_msec() * 0.01) * 0.06
@@ -530,11 +531,11 @@ func _toggle_boat() -> void:
     if not game_started: return
     if on_boat:
         on_boat = false
-        player.position = pirate_spawn + Vector3(14, 1.6, 9)
+        player.position = pirate_spawn + Vector3(14, GROUND_Y, 9)
         _toast("Você desembarcou!")
     elif player.position.distance_to(boat.position) < 38.0:
         on_boat = true
-        player.position = boat.position + Vector3(0, 1.6, 0)
+        player.position = boat.position + Vector3(0, GROUND_Y, 0)
         _toast("Embarcou! Use os botões para navegar.")
     else:
         _toast("Chegue perto do barco para embarcar.")
@@ -549,7 +550,7 @@ func _toggle_flight() -> void:
     if not game_started or on_boat: return
     if flying:
         flying = false
-        player.position.y = 1.6
+        player.position.y = GROUND_Y
         _toast("Você pousou.")
     else:
         flying = true
@@ -713,14 +714,6 @@ func _setup_ui() -> void:
     js.size = Vector2(180, 180)
     js.vector_changed.connect(func(v): joystick = v)
     layer.add_child(js)
-    fan_button = Button.new()
-    fan_button.text = "TAPAS\n×"
-    fan_button.position = Vector2(vp.x - 290, vp.y - 132)
-    fan_button.size = Vector2(86, 86)
-    fan_button.add_theme_font_size_override("font_size", 17)
-    _style_button(fan_button, Color("#703f91"), Color("#a967c7"))
-    fan_button.pressed.connect(_fan_attack)
-    layer.add_child(fan_button)
     jump_button = Button.new()
     jump_button.text = "PULO"
     jump_button.position = Vector2(vp.x - 390, vp.y - 132)
@@ -866,7 +859,7 @@ func _start_game(chosen_faction: String) -> void:
     faction = chosen_faction
     game_started = true
     player.visible = true
-    player.position = (marine_spawn if faction == "marine" else pirate_spawn) + Vector3(0, 1.6, 0)
+    player.position = (marine_spawn if faction == "marine" else pirate_spawn) + Vector3(0, GROUND_Y, 0)
     player_mesh.material_override = _mat(Color("#f2c52f"))
     menu_layer.queue_free()
     _toast("Marinheiro! Defenda a justiça." if faction == "marine" else "Pirata! A aventura começa!")
@@ -890,7 +883,7 @@ func _setup_fruit_menu(layer: CanvasLayer, vp: Vector2) -> void:
     for fruit_id in fruit_catalog.keys():
         var fruit = fruit_catalog[fruit_id]
         var b := Button.new()
-        b.text = str(fruit["name"]) + "  —  ฿" + str(fruit["cost"])
+        b.text = str(fruit["name"]) + "  —  ฿" + str(fruit["cost"]) + "  |  " + str(fruit["skills"].size()) + " skills"
         b.position = Vector2(28, y)
         b.size = Vector2(364, 52)
         _style_button(b, fruit["color"].darkened(0.38), fruit["color"])
@@ -917,7 +910,7 @@ func _buy_fruit(fruit_id: String) -> void:
     coins -= int(fruit["cost"])
     current_fruit = fruit_id
     if fruit_menu: fruit_menu.visible = false
-    _toast("Comprou " + str(fruit["name"]) + "! Poder equipado.")
+    _toast("Comprou " + str(fruit["name"]) + "! " + ", ".join(fruit["skills"]))
 
 func _setup_weapon_menu(layer: CanvasLayer, vp: Vector2) -> void:
     weapon_menu = Panel.new()
@@ -991,7 +984,7 @@ func _load_game() -> void:
     hp = int(data.get("hp", 220))
     max_hp = int(data.get("max_hp", 220))
     current_weapon = str(data.get("weapon", "punho"))
-    player.position = Vector3(float(data.get("x", pirate_spawn.x)), float(data.get("y", 1.6)), float(data.get("z", pirate_spawn.z)))
+    player.position = Vector3(float(data.get("x", pirate_spawn.x)), float(data.get("y", GROUND_Y)), float(data.get("z", pirate_spawn.z)))
     game_started = true
     player.visible = true
     player_mesh.material_override = _mat(Color("#f2c52f"))
