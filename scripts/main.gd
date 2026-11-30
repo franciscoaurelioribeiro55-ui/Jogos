@@ -57,10 +57,10 @@ var fan_time := 0.0
 var current_fruit := "gomu"
 var fruit_vendor_position := Vector3(13, 1.5, -47)
 var fruit_catalog := {
-    "fogo": {"name": "Mera Mera — Fogo", "cost": 12000, "mult": 2.5, "color": Color("#ff6a2a")},
-    "gelo": {"name": "Hie Hie — Gelo", "cost": 18000, "mult": 3.0, "color": Color("#75dfff")},
-    "magma": {"name": "Magu Magu — Magma", "cost": 30000, "mult": 4.0, "color": Color("#ef3b22")},
-    "lava": {"name": "Lava — Vulcão", "cost": 45000, "mult": 5.0, "color": Color("#ffb51b")}
+    "fogo": {"name": "Mera Mera — Fogo", "cost": 1200, "mult": 2.5, "color": Color("#ff6a2a")},
+    "gelo": {"name": "Hie Hie — Gelo", "cost": 1800, "mult": 3.0, "color": Color("#75dfff")},
+    "magma": {"name": "Magu Magu — Magma", "cost": 3000, "mult": 4.0, "color": Color("#ef3b22")},
+    "lava": {"name": "Lava — Vulcão", "cost": 4500, "mult": 5.0, "color": Color("#ffb51b")}
 }
 
 class Minimap extends Control:
@@ -243,14 +243,14 @@ func _build_world() -> void:
         var radius := 24.0 + float((i * 3) % 8)
         var strong := i >= 3
         var shore_color := Color("#8c5c55") if strong else (Color("#b9c8d7") if i == 0 else Color("#d8b36a"))
-        var grass_color := Color("#743c69") if strong else (Color("#3978a8") if i == 0 else (Color("#9b3941") if i == 1 else Color("#4daf65")))
+        var grass_color := Color("#2f8f4e") if strong else (Color("#3f9f5b") if i == 0 else (Color("#4daf65") if i == 1 else Color("#55b866")))
         _mesh_cylinder(radius, 1.5, shore_color, center + Vector3(0, -0.35, 0))
         _mesh_cylinder(radius * 0.84, 1.2, grass_color, center + Vector3(0, 0.45, 0))
         for grass_i in range(16 + i % 5 * 3):
             var grass_angle := float(grass_i) * 2.399 + i * 0.41
             var grass_dist := radius * (0.18 + float((grass_i * 17) % 65) / 100.0)
             var blade_pos := center + Vector3(cos(grass_angle) * grass_dist, 1.45, sin(grass_angle) * grass_dist)
-            var blade := _mesh_cylinder(0.11, 0.72 + float(grass_i % 3) * 0.12, Color("#8de47d") if i != 1 else Color("#d87562"), blade_pos)
+            var blade := _mesh_cylinder(0.11, 0.72 + float(grass_i % 3) * 0.12, Color("#8de47d"), blade_pos)
             blade.rotation_degrees.z = float((grass_i * 17) % 22 - 11)
         for patch_i in range(2):
             var grass_patch := Sprite3D.new()
@@ -325,7 +325,7 @@ func _build_house(pos: Vector3, marine_house: bool) -> void:
 func _build_boats() -> void:
     boat = Node3D.new()
     boat.name = "PlayerBoat"
-    boat.position = pirate_spawn + Vector3(17, 0.2, 11)
+    boat.position = pirate_spawn + Vector3(31, 0.2, 0)
     add_child(boat)
     _mesh_box(Vector3(7.0, 0.7, 3.0), Color("#70401f"), Vector3.ZERO, boat)
     _mesh_box(Vector3(5.8, 0.45, 2.3), Color("#bb7436"), Vector3(0, 0.42, 0), boat)
@@ -346,11 +346,11 @@ func _spawn_player() -> void:
     add_child(player)
     var shape := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
-    capsule.radius = 0.65
-    capsule.height = 2.8
+    capsule.radius = 0.78
+    capsule.height = 3.6
     shape.shape = capsule
     player.add_child(shape)
-    player_mesh = _mesh_cylinder(0.68, 2.6, Color("#d93431"), Vector3(0, 0, 0), player)
+    player_mesh = _mesh_cylinder(0.78, 3.3, Color("#d93431"), Vector3(0, 0, 0), player)
     var hat := _mesh_cylinder(0.95, 0.22, Color("#e3c24b"), Vector3(0, 1.45, 0), player)
     var brim := _mesh_cylinder(1.25, 0.12, Color("#e3c24b"), Vector3(0, 1.28, 0), player)
     _mesh_cylinder(0.98, 0.10, Color("#c92d35"), Vector3(0, 1.34, 0), player)
@@ -359,6 +359,7 @@ func _spawn_player() -> void:
     _mesh_sphere(0.62, Color("#f0b58f"), Vector3(0, 1.55, 0), player)
     _mesh_box(Vector3(0.25, 1.35, 0.25), Color("#f0b58f"), Vector3(-0.82, 0.1, 0), player)
     _mesh_box(Vector3(0.25, 1.35, 0.25), Color("#f0b58f"), Vector3(0.82, 0.1, 0), player)
+    player.scale = Vector3(1.25, 1.25, 1.25)
 
 func _spawn_enemies() -> void:
     for i in range(30):
@@ -407,7 +408,11 @@ func _update_player(delta: float) -> void:
     if input_vec.length() > 1.0: input_vec = input_vec.normalized()
     var dir := Vector3(input_vec.x, 0, input_vec.y)
     if on_boat:
-        boat.position += dir * PLAYER_SPEED * delta * 1.65
+        var boat_next := boat.position + dir * PLAYER_SPEED * delta * 1.65
+        if _is_water_position(boat_next):
+            boat.position = boat_next
+        else:
+            _toast("O barco não pode entrar na ilha.")
         boat.position.x = clampf(boat.position.x, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
         boat.position.z = clampf(boat.position.z, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
         player.position = boat.position + Vector3(0, 1.6, 0)
@@ -424,6 +429,10 @@ func _update_player(delta: float) -> void:
     if dir.length() > 0.1:
         player.rotation.y = lerp_angle(player.rotation.y, atan2(dir.x, dir.z), delta * 12.0)
         player_mesh.rotation.z = sin(Time.get_ticks_msec() * 0.01) * 0.06
+        if not jumping and not flying:
+            player_mesh.position.y = sin(Time.get_ticks_msec() * 0.018) * 0.12
+    elif not jumping and not flying:
+        player_mesh.position.y = move_toward(player_mesh.position.y, 0.0, delta * 0.8)
 
 func _is_land_position(pos: Vector3) -> bool:
     for i in range(3):
@@ -434,13 +443,20 @@ func _is_land_position(pos: Vector3) -> bool:
             return true
     return false
 
+func _is_water_position(pos: Vector3) -> bool:
+    for i in islands.size():
+        var island_radius := 29.0 if i < 3 else 35.0
+        if Vector2(pos.x - islands[i].x, pos.z - islands[i].z).length() <= island_radius:
+            return false
+    return true
+
 func _toggle_boat() -> void:
     if not game_started: return
     if on_boat:
         on_boat = false
         player.position = pirate_spawn + Vector3(14, 1.6, 9)
         _toast("Você desembarcou!")
-    elif player.position.distance_to(boat.position) < 28.0:
+    elif player.position.distance_to(boat.position) < 38.0:
         on_boat = true
         player.position = boat.position + Vector3(0, 1.6, 0)
         _toast("Embarcou! Use os botões para navegar.")
@@ -505,6 +521,7 @@ func _attack() -> void:
     var hit := false
     var power_name := "Gomu Gomu"
     var forward := -player.global_transform.basis.z
+    _skill_effect(forward)
     for e in enemies:
         if not e["alive"]: continue
         var node: Node3D = e["node"]
@@ -531,6 +548,19 @@ func _attack() -> void:
                 max_hp = 220 + level * 16
                 hp = min(max_hp, hp + 40)
     _toast(("Ventilador de tapas!" if fan_time > 0.0 else power_name + "!" ) if hit else "Ataque!")
+
+func _skill_effect(forward: Vector3) -> void:
+    var effect_color := Color("#ffe66d")
+    if fruit_catalog.has(current_fruit):
+        effect_color = fruit_catalog[current_fruit]["color"]
+    var effect := _mesh_sphere(0.48 if fan_time <= 0.0 else 0.32, effect_color, player.global_position + forward * 1.8 + Vector3(0, 1.0, 0))
+    effect.material_override = _mat(effect_color, 0.25, effect_color)
+    effect.scale = Vector3(0.5, 0.5, 0.5)
+    var tween := create_tween()
+    tween.set_parallel(true)
+    tween.tween_property(effect, "scale", Vector3(2.8, 2.8, 2.8), 0.22)
+    tween.tween_property(effect, "position", effect.position + forward * 2.8, 0.22)
+    tween.chain().tween_callback(effect.queue_free)
 
 func _update_camera(delta: float) -> void:
     if camera == null: return

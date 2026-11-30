@@ -1,4 +1,4 @@
-# One Piece RPG 3D v1.3.0
+# One Piece RPG 3D v1.4.0
 
 Atualização de jogabilidade, controles touch e exploração para Android.
 
@@ -18,5 +18,10 @@ Atualização de jogabilidade, controles touch e exploração para Android.
 - tela inicial com escolha entre Marinheiro e Pirata;
 - salvamento automático a cada 15 segundos, salvar manual e carregar save;
 - APK Android arm64-v8a assinado com a chave debug do Godot para testes.
+- todas as ilhas agora têm grama verde, sem o terreno vermelho;
+- barco impedido de entrar ou atravessar as ilhas;
+- frutas com preços a partir de 1.200 moedas;
+- efeitos visuais para ataques normais, Ventilador e poderes elementais;
+- personagem aumentado para ficar mais alto e visível durante caminhada e pulo.
 
 > Para distribuição pública, gere uma nova exportação assinada com uma keystore de produção própria.

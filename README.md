@@ -14,7 +14,7 @@ O projeto inclui a configuração base para Android arm64-v8a. O APK de testes �
 
 Não são usados assets comerciais ou downloads externos.
 
-## Sistemas da versão 1.3.0
+## Sistemas da versão 1.4.0
 
 A versão inclui tudo da 1.2.0 e acrescenta:
 
@@ -28,3 +28,8 @@ A versão inclui tudo da 1.2.0 e acrescenta:
 - barcos navegáveis e bloqueio de caminhada na água;
 - salvamento automático e manual, com carregar save;
 - grama verde com flores, casas afastadas dos NPCs e minimapa.
+- todas as ilhas com terreno verde, sem o piso vermelho;
+- barco bloqueado contra as áreas de terra para não atravessar ilhas;
+- frutas com preços a partir de 1.200 moedas;
+- efeitos visuais coloridos para ataques e habilidades das frutas;
+- personagem maior e mais alto, com balanço visível ao andar e pulo destacado.
