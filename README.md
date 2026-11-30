@@ -14,7 +14,7 @@ O projeto inclui a configuração base para Android arm64-v8a. O APK de testes �
 
 Não são usados assets comerciais ou downloads externos.
 
-## Sistemas da versão 1.8.0
+## Sistemas da versão 1.9.0
 
 A versão inclui tudo da 1.2.0 e acrescenta:
 
@@ -63,3 +63,7 @@ A versão inclui tudo da 1.2.0 e acrescenta:
 - casas funcionam como áreas bloqueadas para evitar atravessá-las;
 - primeira pessoa posicionada nos olhos, sem mostrar o rosto;
 - controle trocado por quatro botões direcionais laterais: frente, trás, esquerda e direita.
+- direção do personagem corrigida para olhar para frente e atacar no mesmo sentido do movimento;
+- Fogo com Bola de Fogo explosiva, Sopro Ígneo em cone, Impulso Solar, Pilar de Lava, Escudo Ardente e Meteoro;
+- Gelo com Lança Glacial, Era do Gelo, Patinação, Muralha de Cristal, Chuva de Granizo e Espada Congelada;
+- as descrições das skills aparecem ao ativá-las, junto com a animação correspondente.

@@ -90,8 +90,8 @@ var ice_slide_time := 0.0
 var water_damage_timer := 0.0
 var fruit_vendor_position := Vector3(28, 1.5, -124)
 var fruit_catalog := {
-    "fogo": {"name": "Mera Mera — Fogo", "cost": 1200, "mult": 2.5, "color": Color("#ff6a2a"), "skills": ["Pistola de Fogo", "Lança de Fogo", "Muralha Flamejante", "Chuva de Brasas", "Explosão Solar", "Inferno Rubro"]},
-    "gelo": {"name": "Hie Hie — Gelo", "cost": 1800, "mult": 3.0, "color": Color("#75dfff"), "skills": ["Deslize de Gelo", "Lança de Gelo", "Pássaro de Gelo", "Tempo de Gelo", "Muralha Glacial", "Era do Gelo"]},
+    "fogo": {"name": "Mera Mera — Fogo", "cost": 1200, "mult": 2.5, "color": Color("#ff6a2a"), "skills": ["Bola de Fogo", "Sopro Ígneo", "Impulso Solar", "Pilar de Lava", "Escudo Ardente", "Meteoro"]},
+    "gelo": {"name": "Hie Hie — Gelo", "cost": 1800, "mult": 3.0, "color": Color("#75dfff"), "skills": ["Lança Glacial", "Era do Gelo", "Patinação", "Muralha de Cristal", "Chuva de Granizo", "Espada Congelada"]},
     "magma": {"name": "Magu Magu — Magma", "cost": 3000, "mult": 4.0, "color": Color("#ef3b22"), "skills": ["Punho de Magma", "Cão de Magma", "Chuva Vulcânica", "Meteoro de Magma", "Armadura Magmática", "Erupção Suprema"]},
     "lava": {"name": "Lava — Vulcão", "cost": 4500, "mult": 5.0, "color": Color("#ffb51b"), "skills": ["Jato de Lava", "Ruptura Vulcânica", "Onda de Lava", "Vulcão Supremo", "Inferno", "Rei do Vulcão"]}
 }
@@ -551,7 +551,7 @@ func _update_player(delta: float) -> void:
                     player.position = pirate_spawn + Vector3(14, GROUND_Y, 9)
                     _toast("Você afundou. Voltou ao porto.")
     if dir.length() > 0.1:
-        player.rotation.y = lerp_angle(player.rotation.y, atan2(dir.x, dir.z), delta * 12.0)
+        player.rotation.y = lerp_angle(player.rotation.y, atan2(-dir.x, -dir.z), delta * 12.0)
         player_mesh.rotation.z = sin(Time.get_ticks_msec() * 0.01) * 0.06
         if not jumping and not flying:
             player_mesh.position.y = sin(Time.get_ticks_msec() * 0.018) * 0.12
@@ -1103,16 +1103,35 @@ func _show_fruit_skills() -> void:
 
 func _use_fruit_skill(index: int) -> void:
     if not game_started or current_fruit == "gomu": return
-    if not _is_land_position(player.position) and not (current_fruit == "gelo" and index == 0):
+    if not _is_land_position(player.position) and not (current_fruit == "gelo" and index == 2):
         _toast("A maldição do mar enfraquece a fruta!")
         return
-    if current_fruit == "gelo" and index == 0:
+    if current_fruit == "gelo" and index == 2:
         ice_slide_time = 120.0
-        _toast("Deslize de gelo ativado por 2 minutos!")
+        _toast("Patinação: rastro de gelo e velocidade aumentada!")
         return
     var forward := -player.global_transform.basis.z
     _create_fruit_skill_effect(index, forward)
-    if current_fruit == "gelo" and index == 5:
+    if current_fruit == "fogo" and index == 2:
+        var dash_target := player.position + forward * 8.0
+        if _is_land_position(dash_target):
+            player.position = dash_target
+            _create_fruit_skill_effect(0, forward)
+        _toast("Impulso Solar: dash com rastro de fogo!")
+    if current_fruit == "fogo" and index == 4:
+        var shield := _mesh_cylinder(1.8, 0.16, Color("#ff9d21"), player.global_position + Vector3(0, 1.0, 0))
+        shield.material_override = _mat(Color("#ff9d21"), 0.2, Color("#ff4b16"))
+        var shield_tween := create_tween()
+        shield_tween.tween_property(shield, "scale", Vector3(1.2, 5.0, 1.2), 0.3)
+        shield_tween.tween_interval(3.0)
+        shield_tween.tween_callback(shield.queue_free)
+    if current_fruit == "fogo" and index == 5:
+        var meteor := _mesh_sphere(1.4, Color("#ff4a1f"), player.global_position + forward * 7.0 + Vector3(0, 14, 0))
+        meteor.material_override = _mat(Color("#ff4a1f"), 0.25, Color("#ff9d21"))
+        var meteor_tween := create_tween()
+        meteor_tween.tween_property(meteor, "position", player.global_position + forward * 7.0, 0.6)
+        meteor_tween.tween_callback(meteor.queue_free)
+    if current_fruit == "gelo" and index == 1:
         var freeze_field := _mesh_cylinder(22.0, 0.12, Color("#a7f3ff"), player.global_position + Vector3(0, -1.0, 0))
         freeze_field.material_override = _mat(Color("#a7f3ff"), 0.25, Color("#62eaff"))
         var field_tween := create_tween()
@@ -1122,11 +1141,29 @@ func _use_fruit_skill(index: int) -> void:
         for e in enemies:
             if e["alive"] and e["node"].global_position.distance_to(player.global_position) < 45.0:
                 e["frozen"] = 9.0
+    if current_fruit == "gelo" and index == 3:
+        var crystal_wall := _mesh_box(Vector3(8.0, 5.0, 0.5), Color("#8deaff"), player.global_position + forward * 4.0 + Vector3(0, 2.0, 0))
+        crystal_wall.material_override = _mat(Color("#8deaff"), 0.2, Color("#62eaff"))
+        get_tree().create_timer(8.0).timeout.connect(crystal_wall.queue_free)
+    if current_fruit == "gelo" and index == 4:
+        for hail_i in range(8):
+            var hail := _mesh_cylinder(0.28, 1.2, Color("#d9fbff"), player.global_position + Vector3(randf_range(-5, 5), 8.0, randf_range(-5, 5)))
+            hail.material_override = _mat(Color("#d9fbff"), 0.15, Color("#75dfff"))
+            var hail_tween := create_tween()
+            hail_tween.tween_property(hail, "position", hail.position + Vector3(0, -7, 0), 0.55)
+            hail_tween.tween_callback(hail.queue_free)
     var damage := 60.0 * float(fruit_catalog[current_fruit]["mult"])
     for e in enemies:
         if e["alive"] and e["node"].global_position.distance_to(player.global_position) < 11.0:
             e["hp"] = int(e["hp"]) - int(damage)
-    _toast("Skill " + str(index + 1) + " ativada!")
+    _toast(str(fruit_catalog[current_fruit]["skills"][index]) + ": " + _skill_description(current_fruit, index))
+
+func _skill_description(fruit_id: String, index: int) -> String:
+    if fruit_id == "fogo":
+        return ["esfera que explode no impacto", "chamas em cone à frente", "dash rápido com rastro de fogo", "coluna de fogo sob o inimigo", "chamas ao redor do corpo", "rocha flamejante cai do céu"][index]
+    if fruit_id == "gelo":
+        return ["estaca rápida que perfura e aplica lentidão", "congela os inimigos ao redor por 9 segundos", "rastro de gelo e grande aumento de velocidade", "parede de cristal que bloqueia ataques", "pedras de gelo caem em área pequena", "lâmina de gelo para combate próximo"][index]
+    return "poder elemental atingindo os inimigos próximos"
 
 func _create_fruit_skill_effect(index: int, forward: Vector3) -> void:
     var fruit: Dictionary = fruit_catalog[current_fruit]
