@@ -1,6 +1,20 @@
-# One Piece RPG 3D v1.9.0
+# One Piece RPG 3D v2.0.0
 
-Atualização de jogabilidade, controles touch e exploração para Android.
+Atualização de jogabilidade, vegetação, câmera, mobilidade e áudio para Android.
+
+## v2.0.0 — Grama viva e mobilidade avançada
+
+- textura `grass_patch.png` distribuída densamente por toda a superfície verde de todas as ilhas;
+- patches de grama inclinados pelo vento e abaixados temporariamente quando o jogador passa por cima;
+- mais lâminas de grama interativas e árvores maiores, com copas mais volumosas;
+- botão de DASH com distância longa, recarga curta, rastro visual e atalho Shift;
+- pulo duplo no ar, com contagem reiniciada ao tocar o solo;
+- câmera de terceira pessoa aproximada para melhorar a leitura do personagem;
+- arrasto de tela em primeira pessoa controla yaw e pitch para olhar para os lados;
+- modelo completo do personagem oculto em primeira pessoa, mantendo colisão e câmera;
+- camisa, braços e chapéu reagem ao movimento e ao vento;
+- voz masculina grave e agressiva dos NPCs: “Peguem ele! Não deixem escapar!”;
+- alerta de voz toca quando um NPC acerta o jogador, com intervalo para evitar repetição excessiva.
 
 ## Incluído
 

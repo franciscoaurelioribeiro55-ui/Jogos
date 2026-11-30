@@ -53,6 +53,7 @@ var save_button: Button
 var load_button: Button
 var autosave_timer := 0.0
 var jump_button: Button
+var dash_button: Button
 var fly_button: Button
 var fan_button: Button
 var fruit_button: Button
@@ -62,6 +63,9 @@ var weapon_menu: Panel
 var joystick_control: Control
 var jumping := false
 var jump_timer := 0.0
+var jump_count := 0
+var dash_timer := 0.0
+var dash_cooldown := 0.0
 var flying := false
 var flight_time := 0.0
 var fan_time := 0.0
@@ -76,7 +80,10 @@ var current_weapon := "punho"
 var first_person := false
 var view_button: Button
 var grass_blades: Array[MeshInstance3D] = []
+var grass_patches: Array[Sprite3D] = []
 var tree_leaves: Array[MeshInstance3D] = []
+var npc_alert_player: AudioStreamPlayer
+var npc_voice_cooldown := 0.0
 var blocked_areas: Array[Vector3] = []
 var wind_time := 0.0
 var inventory: Array[String] = []
@@ -172,6 +179,9 @@ func _ready() -> void:
     _spawn_enemies()
     _setup_camera()
     _setup_ui()
+    npc_alert_player = AudioStreamPlayer.new()
+    npc_alert_player.stream = load("res://assets/npc_alerta_raivoso.wav")
+    add_child(npc_alert_player)
     _toast("Bem-vindo à Grand Line 3D!")
 
 func _process(delta: float) -> void:
@@ -179,6 +189,8 @@ func _process(delta: float) -> void:
         _update_camera(delta)
         return
     attack_timer = maxf(0.0, attack_timer - delta)
+    dash_cooldown = maxf(0.0, dash_cooldown - delta)
+    npc_voice_cooldown = maxf(0.0, npc_voice_cooldown - delta)
     attack_flash = maxf(0.0, attack_flash - delta)
     camera_shake = maxf(0.0, camera_shake - delta)
     autosave_timer -= delta
@@ -201,6 +213,7 @@ func _process(delta: float) -> void:
         if jump_timer <= 0.0:
             jumping = false
             player.position.y = GROUND_Y
+            jump_count = 0
     if ice_slide_time > 0.0:
         ice_slide_time -= delta
         if ice_slide_time <= 0.0:
@@ -291,25 +304,33 @@ func _build_world() -> void:
         var grass_color := Color("#2f8f4e") if strong else (Color("#3f9f5b") if i == 0 else (Color("#4daf65") if i == 1 else Color("#55b866")))
         _mesh_cylinder(radius, 1.5, shore_color, center + Vector3(0, -0.35, 0))
         _mesh_cylinder(radius * 0.84, 1.2, grass_color, center + Vector3(0, 0.45, 0))
-        for grass_i in range(16 + i % 5 * 3):
+        for grass_i in range(28 + i % 5 * 4):
             var grass_angle := float(grass_i) * 2.399 + i * 0.41
             var grass_dist := radius * (0.18 + float((grass_i * 17) % 65) / 100.0)
             var blade_pos := center + Vector3(cos(grass_angle) * grass_dist, 1.45, sin(grass_angle) * grass_dist)
             var blade := _mesh_cylinder(0.11, 0.72 + float(grass_i % 3) * 0.12, Color("#8de47d"), blade_pos)
             blade.rotation_degrees.z = float((grass_i * 17) % 22 - 11)
             grass_blades.append(blade)
-        for patch_i in range(2):
-            var grass_patch := Sprite3D.new()
-            grass_patch.texture = load("res://assets/grass_patch.png")
-            grass_patch.pixel_size = 0.004
-            grass_patch.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-            grass_patch.position = center + Vector3(-radius * 0.2 + patch_i * radius * 0.35, 1.0, radius * 0.18)
-            add_child(grass_patch)
+        # A textura enviada pelo usuário cobre densamente toda a parte verde da ilha.
+        # O espaçamento mantém boa leitura visual sem criar um tapete pesado demais no Android.
+        for gx in range(-5, 6):
+            for gz in range(-5, 6):
+                var patch_pos := center + Vector3(gx * radius * 0.14, 1.05, gz * radius * 0.14)
+                if Vector2(patch_pos.x - center.x, patch_pos.z - center.z).length() <= radius * 0.80:
+                    var grass_patch := Sprite3D.new()
+                    grass_patch.texture = load("res://assets/grass_patch.png")
+                    grass_patch.pixel_size = 0.007
+                    grass_patch.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+                    grass_patch.modulate = Color(0.82 + float((gx + gz + 10) % 3) * 0.04, 1.0, 0.82, 1.0)
+                    grass_patch.position = patch_pos
+                    grass_patch.rotation_degrees.y = float((gx * 17 + gz * 29) % 360)
+                    add_child(grass_patch)
+                    grass_patches.append(grass_patch)
         for tree_i in range(3 + i % 3):
             var angle := float(tree_i) * 2.1 + i
             var p := center + Vector3(cos(angle) * radius * 0.48, 2.2, sin(angle) * radius * 0.48)
-            _mesh_cylinder(0.32, 2.4, Color("#6b3f25"), p)
-            var leaves := _mesh_cylinder(1.35, 1.5, Color("#1d713d"), p + Vector3(0, 1.6, 0))
+            _mesh_cylinder(0.48, 3.6, Color("#6b3f25"), p)
+            var leaves := _mesh_cylinder(2.05, 2.2, Color("#1d713d"), p + Vector3(0, 2.5, 0))
             tree_leaves.append(leaves)
         var house_pos := center + Vector3(radius * 0.72, 0.3, radius * 0.48)
         blocked_areas.append(house_pos)
@@ -512,6 +533,7 @@ func _update_player(delta: float) -> void:
         player_right_leg.rotation.x = -sin(run_time) * 0.62
         player_left_arm.rotation.x = -sin(run_time) * 0.48
         player_right_arm.rotation.x = sin(run_time) * 0.48
+        player_mesh.rotation.x = sin(run_time * 0.7) * 0.035
     elif not jumping and not flying:
         player_left_leg.rotation.x = lerp(player_left_leg.rotation.x, 0.0, delta * 8.0)
         player_right_leg.rotation.x = lerp(player_right_leg.rotation.x, 0.0, delta * 8.0)
@@ -555,6 +577,7 @@ func _update_player(delta: float) -> void:
         player_mesh.rotation.z = sin(Time.get_ticks_msec() * 0.01) * 0.06
         if not jumping and not flying:
             player_mesh.position.y = sin(Time.get_ticks_msec() * 0.018) * 0.12
+        player_mesh.rotation.z = sin(run_time * 0.9) * 0.07
     elif not jumping and not flying:
         player_mesh.position.y = move_toward(player_mesh.position.y, 0.0, delta * 0.8)
 
@@ -587,6 +610,13 @@ func _update_grass(delta: float) -> void:
             target_bend = clampf((2.5 - distance) / 2.5, 0.0, 1.0) * 62.0
         blade.rotation_degrees.x = move_toward(blade.rotation_degrees.x, target_bend, delta * 120.0)
         blade.scale.y = move_toward(blade.scale.y, 1.0 - target_bend / 180.0, delta * 2.5)
+    for patch in grass_patches:
+        if not is_instance_valid(patch): continue
+        var distance := patch.global_position.distance_to(player.global_position)
+        var wind_bend := sin(wind_time + patch.global_position.x * 0.045 + patch.global_position.z * 0.04) * 3.0
+        var step_bend := clampf((3.0 - distance) / 3.0, 0.0, 1.0) * 18.0
+        patch.rotation_degrees.z = move_toward(patch.rotation_degrees.z, wind_bend + step_bend, delta * 35.0)
+        patch.scale.y = move_toward(patch.scale.y, 1.0 - step_bend / 75.0, delta * 5.0)
 
 func _update_wind(delta: float) -> void:
     wind_time += delta * 1.6
@@ -597,6 +627,7 @@ func _update_wind(delta: float) -> void:
     if hat_brim and player:
         var movement := player.velocity.length()
         hat_brim.rotation_degrees.z = sin(wind_time * 1.5) * 2.0 + movement * 0.35
+        hat_brim.rotation_degrees.x = cos(wind_time * 1.1) * 1.5 + movement * 0.12
 
 func _toggle_boat() -> void:
     if not game_started: return
@@ -612,10 +643,24 @@ func _toggle_boat() -> void:
         _toast("Chegue perto do barco para embarcar.")
 
 func _jump() -> void:
-    if not game_started or on_boat or flying or jumping: return
+    if not game_started or on_boat or flying: return
+    if jumping and jump_count >= 2: return
     jumping = true
     jump_timer = 0.8
-    _toast("Pulo!")
+    jump_count += 1
+    _toast("Pulo duplo!" if jump_count == 2 else "Pulo!")
+
+func _dash() -> void:
+    if not game_started or on_boat or flying or dash_cooldown > 0.0: return
+    var forward := -player.global_transform.basis.z
+    player.position += forward * 12.0
+    dash_cooldown = 1.25
+    camera_shake = 0.18
+    var trail := _mesh_sphere(0.5, Color("#ffe66d"), player.position - forward * 4.0 + Vector3(0, 0.8, 0))
+    trail.material_override = _mat(Color("#ff8d3b"), 0.2, Color("#ff4b24"))
+    trail.scale = Vector3(2.0, 0.6, 2.0)
+    get_tree().create_timer(0.22).timeout.connect(trail.queue_free)
+    _toast("Dash!")
 
 func _toggle_flight() -> void:
     if not game_started or on_boat: return
@@ -667,6 +712,9 @@ func _update_enemies(delta: float) -> void:
         if dist < 2.7 and e["cooldown"] <= 0:
             e["cooldown"] = 1.5
             hp = max(0, hp - 6)
+            if npc_alert_player and npc_voice_cooldown <= 0.0:
+                npc_alert_player.play()
+                npc_voice_cooldown = 4.5
             _toast("Você sofreu dano!")
             camera_shake = 0.15
             if hp == 0: hp = max_hp
@@ -729,9 +777,10 @@ func _update_camera(delta: float) -> void:
     if first_person:
         var eye := player.global_position + Vector3(0, 1.35, 0)
         camera.position = camera.position.lerp(eye, delta * 8.0)
-        camera.look_at(eye + (-player.global_transform.basis.z * 18.0) + Vector3(0, 0.2, 0))
+        var look_dir := Vector3(sin(camera_yaw) * cos(camera_pitch), -sin(camera_pitch), -cos(camera_yaw) * cos(camera_pitch)).normalized()
+        camera.look_at(eye + look_dir * 18.0)
         return
-    var distance := 38.0
+    var distance := 31.0
     var offset := Vector3(sin(camera_yaw) * distance, 27.0 + sin(camera_pitch + 0.78) * 12.0, cos(camera_yaw) * distance)
     var target := player.position + offset
     camera.position = camera.position.lerp(target, delta * 4.0)
@@ -794,10 +843,10 @@ func _setup_ui() -> void:
     _style_button(attack_button, Color("#b52b45"), Color("#ef5d57"))
     attack_button.pressed.connect(_attack)
     layer.add_child(attack_button)
-    _make_direction_button(layer, "◀", Vector2(25, vp.y - 112), Vector2(-1, 0))
-    _make_direction_button(layer, "▶", Vector2(175, vp.y - 112), Vector2(1, 0))
-    _make_direction_button(layer, "▲", Vector2(100, vp.y - 187), Vector2(0, -1))
-    _make_direction_button(layer, "▼", Vector2(100, vp.y - 37), Vector2(0, 1))
+    _make_direction_button(layer, "◀", Vector2(25, vp.y - 180), Vector2(-1, 0))
+    _make_direction_button(layer, "▶", Vector2(175, vp.y - 180), Vector2(1, 0))
+    _make_direction_button(layer, "▲", Vector2(100, vp.y - 255), Vector2(0, -1))
+    _make_direction_button(layer, "▼", Vector2(100, vp.y - 105), Vector2(0, 1))
     jump_button = Button.new()
     jump_button.text = "PULO"
     jump_button.position = Vector2(vp.x - 390, vp.y - 132)
@@ -806,6 +855,14 @@ func _setup_ui() -> void:
     _style_button(jump_button, Color("#1d7292"), Color("#42b7d3"))
     jump_button.pressed.connect(_jump)
     layer.add_child(jump_button)
+    dash_button = Button.new()
+    dash_button.text = "DASH"
+    dash_button.position = Vector2(vp.x - 390, vp.y - 232)
+    dash_button.size = Vector2(86, 86)
+    dash_button.add_theme_font_size_override("font_size", 16)
+    _style_button(dash_button, Color("#8e3b2b"), Color("#e56b3c"))
+    dash_button.pressed.connect(_dash)
+    layer.add_child(dash_button)
     fly_button = Button.new()
     fly_button.text = "VOAR\n4s"
     fly_button.position = Vector2(vp.x - 290, vp.y - 232)
@@ -878,6 +935,7 @@ func _setup_ui() -> void:
 
 func _toggle_view() -> void:
     first_person = not first_person
+    player.visible = not first_person
     if view_button:
         view_button.text = "3ª PESSOA" if first_person else "1ª PESSOA"
     _toast("Câmera em primeira pessoa." if first_person else "Câmera em terceira pessoa.")
@@ -1337,6 +1395,9 @@ func _toast(text: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
         _attack()
+        return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SHIFT:
+        _dash()
         return
     if event is InputEventMouseButton:
         if event.button_index == MOUSE_BUTTON_RIGHT:
