@@ -14,7 +14,7 @@ O projeto inclui a configuração base para Android arm64-v8a. O APK de testes �
 
 Não são usados assets comerciais ou downloads externos.
 
-## Sistemas da versão 1.7.0
+## Sistemas da versão 1.8.0
 
 A versão inclui tudo da 1.2.0 e acrescenta:
 
@@ -56,3 +56,10 @@ A versão inclui tudo da 1.2.0 e acrescenta:
 - inimigos humanoides com cabeça, rosto, braços, pernas, pés e animação de corrida;
 - deslize de gelo sobre o mar com duração de 2 minutos;
 - maldição do mar: poderes comuns perdem força enquanto o usuário está na água.
+- cada skill cria um efeito visual próprio de fogo, gelo, magma ou lava;
+- Era do Gelo espalha uma área congelante e paralisa NPCs por 9 segundos;
+- água sem fruta de gelo causa dano periódico e faz o personagem afundar até morrer;
+- árvores, folhas, grama e chapéu reagem ao vento;
+- casas funcionam como áreas bloqueadas para evitar atravessá-las;
+- primeira pessoa posicionada nos olhos, sem mostrar o rosto;
+- controle trocado por quatro botões direcionais laterais: frente, trás, esquerda e direita.

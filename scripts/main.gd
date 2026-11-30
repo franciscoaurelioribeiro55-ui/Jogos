@@ -17,6 +17,7 @@ var player_right_arm: Node3D
 var player_left_leg: Node3D
 var player_right_leg: Node3D
 var visible_fist: MeshInstance3D
+var hat_brim: MeshInstance3D
 var equipped_weapon: Node3D
 var camera: Camera3D
 var enemies: Array[Dictionary] = []
@@ -75,6 +76,9 @@ var current_weapon := "punho"
 var first_person := false
 var view_button: Button
 var grass_blades: Array[MeshInstance3D] = []
+var tree_leaves: Array[MeshInstance3D] = []
+var blocked_areas: Array[Vector3] = []
+var wind_time := 0.0
 var inventory: Array[String] = []
 var pending_fruit := ""
 var fruit_choice_panel: Panel
@@ -83,6 +87,7 @@ var skill_buttons: Array[Button] = []
 var inventory_button: Button
 var inventory_panel: Panel
 var ice_slide_time := 0.0
+var water_damage_timer := 0.0
 var fruit_vendor_position := Vector3(28, 1.5, -124)
 var fruit_catalog := {
     "fogo": {"name": "Mera Mera — Fogo", "cost": 1200, "mult": 2.5, "color": Color("#ff6a2a"), "skills": ["Pistola de Fogo", "Lança de Fogo", "Muralha Flamejante", "Chuva de Brasas", "Explosão Solar", "Inferno Rubro"]},
@@ -202,6 +207,7 @@ func _process(delta: float) -> void:
             _toast("O deslize de gelo terminou.")
     _update_player(delta)
     _update_grass(delta)
+    _update_wind(delta)
     _update_enemies(delta)
     _update_camera(delta)
     _update_ui()
@@ -303,9 +309,12 @@ func _build_world() -> void:
             var angle := float(tree_i) * 2.1 + i
             var p := center + Vector3(cos(angle) * radius * 0.48, 2.2, sin(angle) * radius * 0.48)
             _mesh_cylinder(0.32, 2.4, Color("#6b3f25"), p)
-            _mesh_cylinder(1.35, 1.5, Color("#1d713d"), p + Vector3(0, 1.6, 0))
-        _mesh_box(Vector3(8.0, 0.45, 4.5), Color("#8c5a30"), center + Vector3(radius * 0.72, 0.3, radius * 0.48))
-        _mesh_box(Vector3(8.8, 0.18, 5.3), Color("#d9c28b"), center + Vector3(radius * 0.72, 0.6, radius * 0.48))
+            var leaves := _mesh_cylinder(1.35, 1.5, Color("#1d713d"), p + Vector3(0, 1.6, 0))
+            tree_leaves.append(leaves)
+        var house_pos := center + Vector3(radius * 0.72, 0.3, radius * 0.48)
+        blocked_areas.append(house_pos)
+        _mesh_box(Vector3(8.0, 0.45, 4.5), Color("#8c5a30"), house_pos)
+        _mesh_box(Vector3(8.8, 0.18, 5.3), Color("#d9c28b"), house_pos + Vector3(0, 0.3, 0))
         _mesh_box(Vector3(0.22, 2.4, 0.22), Color("#5b371d"), center + Vector3(radius * 0.72, 1.4, radius * 0.48))
         _mesh_box(Vector3(2.0, 1.2, 0.12), Color("#f5dfad"), center + Vector3(radius * 0.72, 2.0, radius * 0.48))
         var title := Label3D.new()
@@ -413,8 +422,9 @@ func _spawn_player() -> void:
     var neck := _mesh_cylinder(0.22, 0.3, Color("#d99470"), Vector3(0, 1.48, 0), player)
     player_head = _mesh_sphere(0.72, Color("#e0a078"), Vector3(0, 2.15, 0), player)
     var hat := _mesh_cylinder(0.95, 0.22, Color("#e3c24b"), Vector3(0, 2.88, 0), player)
-    var brim := _mesh_cylinder(1.28, 0.12, Color("#e3c24b"), Vector3(0, 2.72, 0), player)
+    hat_brim = _mesh_cylinder(1.28, 0.12, Color("#e3c24b"), Vector3(0, 2.72, 0), player)
     _mesh_cylinder(0.98, 0.10, Color("#c92d35"), Vector3(0, 2.78, 0), player)
+    _mesh_box(Vector3(0.10, 0.72, 0.10), Color("#5b371d"), Vector3(0, 2.43, 0.22), player)
     _mesh_sphere(0.12, Color("#17151b"), Vector3(-0.25, 2.25, -0.64), player)
     _mesh_sphere(0.12, Color("#17151b"), Vector3(0.25, 2.25, -0.64), player)
     _mesh_box(Vector3(0.08, 0.08, 0.16), Color("#b76d58"), Vector3(0, 2.06, -0.68), player)
@@ -476,7 +486,7 @@ func _spawn_enemies() -> void:
         enemy.add_child(hp_node)
         var enemy_hp := 60 + island_index * 30
         if island_index >= 3: enemy_hp = island_required_level[island_index] * 4
-        enemies.append({"node": enemy, "hp": enemy_hp, "max_hp": enemy_hp, "cooldown": randf_range(0.4, 1.8), "home": center, "alive": true, "respawn": 0.0, "mesh": body, "required": island_required_level[island_index], "left_arm": enemy_left_arm, "right_arm": enemy_right_arm, "left_leg": enemy_left_leg, "right_leg": enemy_right_leg, "run": randf_range(0.0, 6.2)})
+        enemies.append({"node": enemy, "hp": enemy_hp, "max_hp": enemy_hp, "cooldown": randf_range(0.4, 1.8), "home": center, "alive": true, "respawn": 0.0, "mesh": body, "required": island_required_level[island_index], "left_arm": enemy_left_arm, "right_arm": enemy_right_arm, "left_leg": enemy_left_leg, "right_leg": enemy_right_leg, "run": randf_range(0.0, 6.2), "frozen": 0.0})
 
 func _setup_camera() -> void:
     camera = Camera3D.new()
@@ -529,6 +539,17 @@ func _update_player(delta: float) -> void:
         elif not jumping and not flying:
             player.position.y = 1.15
             if dir.length() > 0.1: _toast("Nadando até a próxima ilha...")
+        if not _is_land_position(player.position) and ice_slide_time <= 0.0:
+            water_damage_timer -= delta
+            player.position.y = move_toward(player.position.y, -1.8, delta * 0.28)
+            if water_damage_timer <= 0.0:
+                water_damage_timer = 0.5
+                hp = max(0, hp - 8)
+                _toast("A água do mar enfraquece e afunda você!")
+                if hp <= 0:
+                    hp = max_hp
+                    player.position = pirate_spawn + Vector3(14, GROUND_Y, 9)
+                    _toast("Você afundou. Voltou ao porto.")
     if dir.length() > 0.1:
         player.rotation.y = lerp_angle(player.rotation.y, atan2(dir.x, dir.z), delta * 12.0)
         player_mesh.rotation.z = sin(Time.get_ticks_msec() * 0.01) * 0.06
@@ -538,6 +559,9 @@ func _update_player(delta: float) -> void:
         player_mesh.position.y = move_toward(player_mesh.position.y, 0.0, delta * 0.8)
 
 func _is_land_position(pos: Vector3) -> bool:
+    for blocked in blocked_areas:
+        if Vector2(pos.x - blocked.x, pos.z - blocked.z).length() < 5.0:
+            return false
     for i in range(3):
         if Vector2(pos.x - islands[i].x, pos.z - islands[i].z).length() <= 28.0:
             return true
@@ -558,11 +582,21 @@ func _update_grass(delta: float) -> void:
     for blade in grass_blades:
         if not is_instance_valid(blade): continue
         var distance := blade.global_position.distance_to(player.global_position)
-        var target_bend := 0.0
+        var target_bend := sin(wind_time + blade.global_position.x * 0.08 + blade.global_position.z * 0.05) * 4.0
         if distance < 2.5:
             target_bend = clampf((2.5 - distance) / 2.5, 0.0, 1.0) * 62.0
         blade.rotation_degrees.x = move_toward(blade.rotation_degrees.x, target_bend, delta * 120.0)
         blade.scale.y = move_toward(blade.scale.y, 1.0 - target_bend / 180.0, delta * 2.5)
+
+func _update_wind(delta: float) -> void:
+    wind_time += delta * 1.6
+    for leaves in tree_leaves:
+        if is_instance_valid(leaves):
+            leaves.rotation_degrees.z = sin(wind_time + leaves.global_position.x * 0.03) * 5.0
+            leaves.rotation_degrees.x = cos(wind_time * 0.7 + leaves.global_position.z * 0.02) * 3.0
+    if hat_brim and player:
+        var movement := player.velocity.length()
+        hat_brim.rotation_degrees.z = sin(wind_time * 1.5) * 2.0 + movement * 0.35
 
 func _toggle_boat() -> void:
     if not game_started: return
@@ -609,6 +643,11 @@ func _update_enemies(delta: float) -> void:
                 e["hp"] = e["max_hp"]
                 e["alive"] = true
                 e["mesh"].visible = true
+            continue
+        if float(e["frozen"]) > 0.0:
+            e["frozen"] = float(e["frozen"]) - delta
+            node.velocity = Vector3.ZERO
+            e["mesh"].material_override = _mat(Color("#8deaff"), 0.45, Color("#55dfff"))
             continue
         if int(e["required"]) > level:
             e["cooldown"] = 1.0
@@ -688,7 +727,7 @@ func _skill_effect(forward: Vector3) -> void:
 func _update_camera(delta: float) -> void:
     if camera == null: return
     if first_person:
-        var eye := player.global_position + Vector3(0, 2.0, 0)
+        var eye := player.global_position + Vector3(0, 1.35, 0)
         camera.position = camera.position.lerp(eye, delta * 8.0)
         camera.look_at(eye + (-player.global_transform.basis.z * 18.0) + Vector3(0, 0.2, 0))
         return
@@ -755,12 +794,10 @@ func _setup_ui() -> void:
     _style_button(attack_button, Color("#b52b45"), Color("#ef5d57"))
     attack_button.pressed.connect(_attack)
     layer.add_child(attack_button)
-    var js := OPVirtualJoystick.new()
-    joystick_control = js
-    js.position = Vector2(26, vp.y - 202)
-    js.size = Vector2(180, 180)
-    js.vector_changed.connect(func(v): joystick = v)
-    layer.add_child(js)
+    _make_direction_button(layer, "◀", Vector2(25, vp.y - 112), Vector2(-1, 0))
+    _make_direction_button(layer, "▶", Vector2(175, vp.y - 112), Vector2(1, 0))
+    _make_direction_button(layer, "▲", Vector2(100, vp.y - 187), Vector2(0, -1))
+    _make_direction_button(layer, "▼", Vector2(100, vp.y - 37), Vector2(0, 1))
     jump_button = Button.new()
     jump_button.text = "PULO"
     jump_button.position = Vector2(vp.x - 390, vp.y - 132)
@@ -859,6 +896,17 @@ func _style_button(button: Button, normal: Color, hover: Color) -> void:
     button.add_theme_stylebox_override("pressed", _ui_box(Color("#f0b83d"), Color.WHITE, 30))
     button.add_theme_color_override("font_color", Color.WHITE)
     button.add_theme_color_override("font_hover_color", Color.WHITE)
+
+func _make_direction_button(layer: CanvasLayer, label: String, pos: Vector2, direction: Vector2) -> void:
+    var button := Button.new()
+    button.text = label
+    button.position = pos
+    button.size = Vector2(70, 62)
+    button.add_theme_font_size_override("font_size", 26)
+    _style_button(button, Color("#16516a"), Color("#2e8ba0"))
+    button.button_down.connect(func(): joystick = direction)
+    button.button_up.connect(func(): joystick = Vector2.ZERO)
+    layer.add_child(button)
 
 func _setup_start_menu() -> void:
     menu_layer = CanvasLayer.new()
@@ -1063,12 +1111,42 @@ func _use_fruit_skill(index: int) -> void:
         _toast("Deslize de gelo ativado por 2 minutos!")
         return
     var forward := -player.global_transform.basis.z
-    _skill_effect(forward)
+    _create_fruit_skill_effect(index, forward)
+    if current_fruit == "gelo" and index == 5:
+        var freeze_field := _mesh_cylinder(22.0, 0.12, Color("#a7f3ff"), player.global_position + Vector3(0, -1.0, 0))
+        freeze_field.material_override = _mat(Color("#a7f3ff"), 0.25, Color("#62eaff"))
+        var field_tween := create_tween()
+        field_tween.tween_property(freeze_field, "scale", Vector3(1.35, 1.0, 1.35), 0.35)
+        field_tween.tween_interval(8.5)
+        field_tween.tween_callback(freeze_field.queue_free)
+        for e in enemies:
+            if e["alive"] and e["node"].global_position.distance_to(player.global_position) < 45.0:
+                e["frozen"] = 9.0
     var damage := 60.0 * float(fruit_catalog[current_fruit]["mult"])
     for e in enemies:
         if e["alive"] and e["node"].global_position.distance_to(player.global_position) < 11.0:
             e["hp"] = int(e["hp"]) - int(damage)
     _toast("Skill " + str(index + 1) + " ativada!")
+
+func _create_fruit_skill_effect(index: int, forward: Vector3) -> void:
+    var fruit: Dictionary = fruit_catalog[current_fruit]
+    var color: Color = fruit["color"]
+    var origin := player.global_position + Vector3(0, 1.2, 0) + forward * 1.5
+    var effect: MeshInstance3D
+    if current_fruit == "gelo":
+        effect = _mesh_cylinder(0.45 + index * 0.12, 2.5 + index * 0.25, color, origin)
+        effect.rotation_degrees = Vector3(0, 0, 90)
+    elif current_fruit == "fogo":
+        effect = _mesh_sphere(0.8 + index * 0.1, color, origin)
+    else:
+        effect = _mesh_box(Vector3(1.0 + index * 0.12, 1.0 + index * 0.12, 1.0 + index * 0.12), color, origin)
+    effect.material_override = _mat(color, 0.3, color)
+    effect.scale = Vector3(0.25, 0.25, 0.25)
+    var tween := create_tween()
+    tween.set_parallel(true)
+    tween.tween_property(effect, "scale", Vector3(2.4, 2.4, 2.4), 0.35)
+    tween.tween_property(effect, "position", origin + forward * (4.0 + index), 0.35)
+    tween.chain().tween_callback(effect.queue_free)
 
 func _setup_inventory_panel(layer: CanvasLayer, vp: Vector2) -> void:
     inventory_panel = Panel.new()

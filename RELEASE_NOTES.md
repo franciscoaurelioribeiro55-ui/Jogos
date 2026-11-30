@@ -1,4 +1,4 @@
-# One Piece RPG 3D v1.7.0
+# One Piece RPG 3D v1.8.0
 
 Atualização de jogabilidade, controles touch e exploração para Android.
 
@@ -46,5 +46,13 @@ Atualização de jogabilidade, controles touch e exploração para Android.
 - câmera alternável entre primeira e terceira pessoa;
 - inimigos com corpo humanoide e animação de corrida;
 - joystick e botão de pulo corrigidos.
+- skills com efeitos elementais específicos, em vez de um efeito genérico;
+- Era do Gelo cria campo congelante e paralisa NPCs por 9 segundos;
+- poderes de fogo usam projéteis flamejantes, gelo usa lâminas/cristais e magma/lava usam impactos sólidos e brilhantes;
+- entrar no mar sem a fruta de gelo causa dano e afundamento progressivo até a morte;
+- vento movimenta árvores, folhas, gramado e o chapéu do personagem;
+- casas bloqueiam a passagem do jogador;
+- primeira pessoa sem o rosto na tela;
+- controles laterais substituem o joystick: frente, trás, esquerda e direita.
 
 > Para distribuição pública, gere uma nova exportação assinada com uma keystore de produção própria.
