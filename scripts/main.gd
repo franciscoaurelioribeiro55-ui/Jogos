@@ -83,6 +83,7 @@ var grass_blades: Array[MeshInstance3D] = []
 var grass_patches: Array[Sprite3D] = []
 var tree_leaves: Array[MeshInstance3D] = []
 var npc_alert_player: AudioStreamPlayer
+var action_sfx_player: AudioStreamPlayer
 var npc_voice_cooldown := 0.0
 var blocked_areas: Array[Vector3] = []
 var wind_time := 0.0
@@ -182,6 +183,9 @@ func _ready() -> void:
     npc_alert_player = AudioStreamPlayer.new()
     npc_alert_player.stream = load("res://assets/npc_alerta_raivoso.wav")
     add_child(npc_alert_player)
+    action_sfx_player = AudioStreamPlayer.new()
+    action_sfx_player.stream = load("res://assets/action_sfx.wav")
+    add_child(action_sfx_player)
     _toast("Bem-vindo à Grand Line 3D!")
 
 func _process(delta: float) -> void:
@@ -648,6 +652,7 @@ func _jump() -> void:
     jumping = true
     jump_timer = 0.8
     jump_count += 1
+    if action_sfx_player: action_sfx_player.play()
     _toast("Pulo duplo!" if jump_count == 2 else "Pulo!")
 
 func _dash() -> void:
@@ -655,6 +660,7 @@ func _dash() -> void:
     var forward := -player.global_transform.basis.z
     player.position += forward * 12.0
     dash_cooldown = 1.25
+    if action_sfx_player: action_sfx_player.play()
     camera_shake = 0.18
     var trail := _mesh_sphere(0.5, Color("#ffe66d"), player.position - forward * 4.0 + Vector3(0, 0.8, 0))
     trail.material_override = _mat(Color("#ff8d3b"), 0.2, Color("#ff4b24"))
@@ -723,6 +729,7 @@ func _attack() -> void:
     if attack_timer > 0: return
     attack_timer = 0.11 if fan_time > 0.0 else ATTACK_COOLDOWN
     attack_flash = 0.18
+    if action_sfx_player: action_sfx_player.play()
     camera_shake = 0.12
     if player_right_arm:
         var punch_tween := create_tween()
