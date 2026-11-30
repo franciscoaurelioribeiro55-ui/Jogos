@@ -6,6 +6,7 @@ const WORLD_SIZE := 210.0
 const PLAYER_SPEED := 11.0
 const ATTACK_RANGE := 5.2
 const ATTACK_COOLDOWN := 0.55
+const SAVE_PATH := "user://one_piece_rpg_save.json"
 
 var player: CharacterBody3D
 var player_mesh: MeshInstance3D
@@ -36,6 +37,12 @@ var faction := "pirate"
 var game_started := false
 var marine_spawn := Vector3(-58, 0, -48)
 var pirate_spawn := Vector3(0, 0, -58)
+var boat: Node3D
+var on_boat := false
+var boat_button: Button
+var save_button: Button
+var load_button: Button
+var autosave_timer := 0.0
 
 class Minimap extends Control:
     var world_islands: Array[Vector3] = []
@@ -77,6 +84,10 @@ func _process(delta: float) -> void:
     attack_timer = maxf(0.0, attack_timer - delta)
     attack_flash = maxf(0.0, attack_flash - delta)
     camera_shake = maxf(0.0, camera_shake - delta)
+    autosave_timer -= delta
+    if autosave_timer <= 0.0:
+        _save_game()
+        autosave_timer = 15.0
     _update_player(delta)
     _update_enemies(delta)
     _update_camera(delta)
@@ -133,6 +144,19 @@ func _mesh_cylinder(radius: float, height: float, color: Color, pos: Vector3, pa
     parent.add_child(n)
     return n
 
+func _mesh_sphere(radius: float, color: Color, pos: Vector3, parent: Node3D = self) -> MeshInstance3D:
+    var n := MeshInstance3D.new()
+    var mesh := SphereMesh.new()
+    mesh.radius = radius
+    mesh.height = radius * 2.0
+    mesh.radial_segments = 24
+    mesh.rings = 12
+    n.mesh = mesh
+    n.material_override = _mat(color)
+    n.position = pos
+    parent.add_child(n)
+    return n
+
 func _build_world() -> void:
     _mesh_box(Vector3(WORLD_SIZE, 0.35, WORLD_SIZE), Color("#1476a6"), Vector3(0, -1.0, 0))
     for x in range(-80, 81, 10):
@@ -154,6 +178,13 @@ func _build_world() -> void:
             var blade_pos := center + Vector3(cos(grass_angle) * grass_dist, 1.45, sin(grass_angle) * grass_dist)
             var blade := _mesh_cylinder(0.11, 0.72 + float(grass_i % 3) * 0.12, Color("#8de47d") if i != 1 else Color("#d87562"), blade_pos)
             blade.rotation_degrees.z = float((grass_i * 17) % 22 - 11)
+        for patch_i in range(2):
+            var grass_patch := Sprite3D.new()
+            grass_patch.texture = load("res://assets/grass_patch.png")
+            grass_patch.pixel_size = 0.004
+            grass_patch.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+            grass_patch.position = center + Vector3(-radius * 0.2 + patch_i * radius * 0.35, 1.0, radius * 0.18)
+            add_child(grass_patch)
         for tree_i in range(3 + i % 3):
             var angle := float(tree_i) * 2.1 + i
             var p := center + Vector3(cos(angle) * radius * 0.48, 2.2, sin(angle) * radius * 0.48)
@@ -177,6 +208,42 @@ func _build_world() -> void:
         if i == 1:
             _mesh_box(Vector3(0.3, 5.0, 0.3), Color("#5b371d"), center + Vector3(radius * 0.35, 2.7, 0))
             _mesh_box(Vector3(3.4, 2.0, 0.14), Color("#262738"), center + Vector3(radius * 0.35, 4.0, 0))
+        _build_house(center + Vector3(-radius * 0.48, 0, -radius * 0.48), i == 0)
+    _build_boats()
+
+func _build_house(pos: Vector3, marine_house: bool) -> void:
+    var house := Node3D.new()
+    house.position = pos
+    add_child(house)
+    _mesh_box(Vector3(6.5, 4.3, 5.5), Color("#e9d5ad") if marine_house else Color("#b8784e"), Vector3(0, 2.2, 0), house)
+    _mesh_box(Vector3(7.3, 0.45, 6.3), Color("#4b83b0") if marine_house else Color("#6f2936"), Vector3(0, 4.6, 0), house)
+    _mesh_box(Vector3(1.35, 2.2, 0.18), Color("#4f2e28"), Vector3(0, 1.25, -2.82), house)
+    _mesh_box(Vector3(1.0, 1.0, 0.18), Color("#8ed6ee") if marine_house else Color("#f5d28b"), Vector3(-2.0, 2.5, -2.84), house)
+    var sign := Label3D.new()
+    sign.text = "QUARTEL" if marine_house else "CASA DO CAPITÃO"
+    sign.font_size = 22
+    sign.outline_size = 6
+    sign.modulate = Color("#d7ecff") if marine_house else Color("#ffe3a4")
+    sign.position = Vector3(0, 5.8, -2.9)
+    sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    house.add_child(sign)
+
+func _build_boats() -> void:
+    boat = Node3D.new()
+    boat.name = "PlayerBoat"
+    boat.position = pirate_spawn + Vector3(17, 0.2, 11)
+    add_child(boat)
+    _mesh_box(Vector3(7.0, 0.7, 3.0), Color("#70401f"), Vector3.ZERO, boat)
+    _mesh_box(Vector3(5.8, 0.45, 2.3), Color("#bb7436"), Vector3(0, 0.42, 0), boat)
+    _mesh_box(Vector3(0.25, 6.2, 0.25), Color("#4d2c1a"), Vector3(0, 3.2, 0), boat)
+    _mesh_box(Vector3(3.8, 2.8, 0.15), Color("#f3dfb3"), Vector3(0, 3.5, 0), boat)
+    var boat_label := Label3D.new()
+    boat_label.text = "BARCO"
+    boat_label.font_size = 18
+    boat_label.outline_size = 5
+    boat_label.position = Vector3(0, 6.5, 0)
+    boat_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    boat.add_child(boat_label)
 
 func _spawn_player() -> void:
     player = CharacterBody3D.new()
@@ -195,6 +262,9 @@ func _spawn_player() -> void:
     _mesh_cylinder(0.98, 0.10, Color("#c92d35"), Vector3(0, 1.34, 0), player)
     var shorts := _mesh_box(Vector3(1.0, 0.7, 0.85), Color("#3458ad"), Vector3(0, -1.0, 0), player)
     _mesh_box(Vector3(0.15, 0.2, 1.35), Color("#f5e0b4"), Vector3(0, 0.45, -0.64), player)
+    _mesh_sphere(0.62, Color("#f0b58f"), Vector3(0, 1.55, 0), player)
+    _mesh_box(Vector3(0.25, 1.35, 0.25), Color("#f0b58f"), Vector3(-0.82, 0.1, 0), player)
+    _mesh_box(Vector3(0.25, 1.35, 0.25), Color("#f0b58f"), Vector3(0.82, 0.1, 0), player)
 
 func _spawn_enemies() -> void:
     for i in range(30):
@@ -211,6 +281,9 @@ func _spawn_enemies() -> void:
         shape.shape = capsule
         enemy.add_child(shape)
         var body := _mesh_cylinder(0.58, 2.2, Color("#b22d5a") if island_index >= 3 else (Color("#6c3da8") if i % 2 == 0 else Color("#263b70")), Vector3.ZERO, enemy)
+        _mesh_sphere(0.5, Color("#b87962") if i % 2 == 0 else Color("#d09a79"), Vector3(0, 1.35, 0), enemy)
+        _mesh_box(Vector3(0.22, 1.1, 0.22), Color("#b87962"), Vector3(-0.72, 0, 0), enemy)
+        _mesh_box(Vector3(0.22, 1.1, 0.22), Color("#b87962"), Vector3(0.72, 0, 0), enemy)
         var hp_node := Label3D.new()
         hp_node.text = "LV." + str(max(20 + island_index * 20, island_required_level[island_index]))
         hp_node.font_size = 22
@@ -239,13 +312,46 @@ func _update_player(delta: float) -> void:
     if input_vec.length() < 0.1: input_vec = joystick
     if input_vec.length() > 1.0: input_vec = input_vec.normalized()
     var dir := Vector3(input_vec.x, 0, input_vec.y)
-    player.velocity = dir * PLAYER_SPEED
-    player.move_and_slide()
+    if on_boat:
+        boat.position += dir * PLAYER_SPEED * delta * 1.65
+        boat.position.x = clampf(boat.position.x, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
+        boat.position.z = clampf(boat.position.z, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
+        player.position = boat.position + Vector3(0, 1.6, 0)
+    else:
+        var next_position := player.position + dir * PLAYER_SPEED * delta
+        if _is_land_position(next_position):
+            player.velocity = dir * PLAYER_SPEED
+            player.move_and_slide()
+        else:
+            player.velocity = Vector3.ZERO
+            if dir.length() > 0.1: _toast("A água é funda! Encontre um barco.")
     player.position.x = clampf(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     if dir.length() > 0.1:
         player.rotation.y = lerp_angle(player.rotation.y, atan2(dir.x, dir.z), delta * 12.0)
         player_mesh.rotation.z = sin(Time.get_ticks_msec() * 0.01) * 0.06
+
+func _is_land_position(pos: Vector3) -> bool:
+    for i in range(3):
+        if Vector2(pos.x - islands[i].x, pos.z - islands[i].z).length() <= 15.0:
+            return true
+    for i in range(3, islands.size()):
+        if Vector2(pos.x - islands[i].x, pos.z - islands[i].z).length() <= 23.0:
+            return true
+    return false
+
+func _toggle_boat() -> void:
+    if not game_started: return
+    if on_boat:
+        on_boat = false
+        player.position = boat.position + Vector3(3.0, 1.6, 0)
+        _toast("Você desembarcou!")
+    elif player.position.distance_to(boat.position) < 28.0:
+        on_boat = true
+        player.position = boat.position + Vector3(0, 1.6, 0)
+        _toast("Embarcou! Use os botões para navegar.")
+    else:
+        _toast("Chegue perto do barco para embarcar.")
 
 func _update_enemies(delta: float) -> void:
     for e in enemies:
@@ -376,6 +482,27 @@ func _setup_ui() -> void:
     minimap.world_islands = islands
     minimap.player_ref = player
     layer.add_child(minimap)
+    boat_button = Button.new()
+    boat_button.text = "BARCO"
+    boat_button.position = Vector2(vp.x - 190, 195)
+    boat_button.size = Vector2(165, 42)
+    _style_button(boat_button, Color("#17677c"), Color("#2e9bb2"))
+    boat_button.pressed.connect(_toggle_boat)
+    layer.add_child(boat_button)
+    save_button = Button.new()
+    save_button.text = "SALVAR"
+    save_button.position = Vector2(vp.x - 190, 245)
+    save_button.size = Vector2(78, 42)
+    _style_button(save_button, Color("#2b7655"), Color("#4cae7a"))
+    save_button.pressed.connect(_save_game)
+    layer.add_child(save_button)
+    load_button = Button.new()
+    load_button.text = "CARREGAR"
+    load_button.position = Vector2(vp.x - 108, 245)
+    load_button.size = Vector2(83, 42)
+    _style_button(load_button, Color("#69518e"), Color("#9a75c4"))
+    load_button.pressed.connect(_load_game)
+    layer.add_child(load_button)
     _setup_start_menu()
 
 func _ui_box(background: Color, border: Color, radius: int) -> StyleBoxFlat:
@@ -428,6 +555,13 @@ func _setup_start_menu() -> void:
     _style_button(marine, Color("#14528a"), Color("#2d91d3"))
     marine.pressed.connect(func(): _start_game("marine"))
     root.add_child(marine)
+    var marine_portrait := TextureRect.new()
+    marine_portrait.texture = load("res://assets/marine_portrait.png")
+    marine_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    marine_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    marine_portrait.position = Vector2(vp.x * 0.16 + 86, 245)
+    marine_portrait.size = Vector2(128, 128)
+    root.add_child(marine_portrait)
     var pirate := Button.new()
     pirate.text = "☠  PIRATA\nIlha dos Piratas"
     pirate.position = Vector2(vp.x * 0.60, 330)
@@ -436,6 +570,13 @@ func _setup_start_menu() -> void:
     _style_button(pirate, Color("#8f293d"), Color("#d54755"))
     pirate.pressed.connect(func(): _start_game("pirate"))
     root.add_child(pirate)
+    var pirate_portrait := TextureRect.new()
+    pirate_portrait.texture = load("res://assets/pirate_portrait.png")
+    pirate_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    pirate_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    pirate_portrait.position = Vector2(vp.x * 0.60 + 86, 245)
+    pirate_portrait.size = Vector2(128, 128)
+    root.add_child(pirate_portrait)
     var foot := Label.new()
     foot.text = "Marinheiro nasce azul  •  Pirata nasce vermelho"
     foot.position = Vector2(0, vp.y - 70)
@@ -453,12 +594,44 @@ func _start_game(chosen_faction: String) -> void:
     menu_layer.queue_free()
     _toast("Marinheiro! Defenda a justiça." if faction == "marine" else "Pirata! A aventura começa!")
 
+func _save_game() -> void:
+    if not game_started or player == null: return
+    var data := {"faction": faction, "level": level, "kills": kills, "coins": coins, "hp": hp, "max_hp": max_hp, "x": player.position.x, "y": player.position.y, "z": player.position.z, "on_boat": on_boat, "version": 2}
+    var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+    if file:
+        file.store_string(JSON.stringify(data))
+        file.close()
+        _toast("Jogo salvo!")
+
+func _load_game() -> void:
+    if not FileAccess.file_exists(SAVE_PATH):
+        _toast("Nenhum save encontrado.")
+        return
+    var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+    var data = JSON.parse_string(file.get_as_text())
+    file.close()
+    if typeof(data) != TYPE_DICTIONARY: return
+    faction = str(data.get("faction", "pirate"))
+    level = int(data.get("level", 6))
+    kills = int(data.get("kills", 0))
+    coins = int(data.get("coins", 15000))
+    hp = int(data.get("hp", 220))
+    max_hp = int(data.get("max_hp", 220))
+    player.position = Vector3(float(data.get("x", pirate_spawn.x)), float(data.get("y", 1.6)), float(data.get("z", pirate_spawn.z)))
+    game_started = true
+    player.visible = true
+    player_mesh.material_override = _mat(Color("#2c70c9") if faction == "marine" else Color("#d93431"))
+    if is_instance_valid(menu_layer): menu_layer.queue_free()
+    _toast("Save carregado!")
+
 func _update_ui() -> void:
     if hp_bar == null: return
     hp_bar.max_value = max_hp
     hp_bar.value = hp
-    level_label.text = "LUFFY  •  LV. %d" % level
+    level_label.text = ("MARINHA" if faction == "marine" else "PIRATA") + "  •  LV. %d" % level
     status_label.text = "HP %d/%d    ฿ %d    KOs %d" % [hp, max_hp, coins, kills]
+    if boat_button:
+        boat_button.text = "DESEMBARCAR" if on_boat else "EMBARCAR"
 
 func _toast(text: String) -> void:
     if toast == null: return

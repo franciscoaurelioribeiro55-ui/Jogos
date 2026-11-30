@@ -13,3 +13,7 @@ Protótipo 3D mobile inspirado no RPG Pygame original anexado. A migração usa 
 O projeto inclui a configuração base para Android. O APK release arm64-v8a está disponível na release do GitHub. Para gerar uma assinatura de produção, substitua a chave debug por uma keystore própria.
 
 Não são usados assets comerciais ou downloads externos.
+
+## Sistemas da versão 1.2.0
+
+A versão inclui retratos das facções, grama verde com flores, casas separadas das áreas de NPCs, barco navegável, bloqueio de caminhada na água, botões de embarcar/salvar/carregar e save local automático.
