@@ -2,7 +2,7 @@ extends Node3D
 ## One Piece RPG 3D - vertical slice mobile
 ## Mundo procedural para manter o projeto leve e sem assets externos.
 
-const WORLD_SIZE := 180.0
+const WORLD_SIZE := 210.0
 const PLAYER_SPEED := 11.0
 const ATTACK_RANGE := 5.2
 const ATTACK_COOLDOWN := 0.55
@@ -11,7 +11,9 @@ var player: CharacterBody3D
 var player_mesh: MeshInstance3D
 var camera: Camera3D
 var enemies: Array[Dictionary] = []
-var islands: Array[Vector3] = [Vector3(-48, 0, -34), Vector3(8, 0, -42), Vector3(55, 0, -25), Vector3(-58, 0, 18), Vector3(0, 0, 18), Vector3(57, 0, 24), Vector3(-18, 0, 58), Vector3(42, 0, 60)]
+var islands: Array[Vector3] = [Vector3(-58, 0, -48), Vector3(0, 0, -58), Vector3(58, 0, -42), Vector3(-74, 0, 8), Vector3(-25, 0, 5), Vector3(28, 0, 7), Vector3(75, 0, 10), Vector3(-68, 0, 64), Vector3(-22, 0, 62), Vector3(30, 0, 63), Vector3(77, 0, 67), Vector3(-2, 0, 92), Vector3(55, 0, 98)]
+var island_names: Array[String] = ["Vila Foosha", "Shells Town", "Vila Orange", "Ilha LV.200", "Ilha LV.200", "Ilha LV.200", "Ilha LV.300", "Ilha LV.300", "Ilha LV.300", "Ilha LV.700", "Ilha LV.700", "Ilha LV.700", "Ilha LV.700"]
+var island_required_level: Array[int] = [0, 0, 0, 200, 200, 200, 300, 300, 300, 700, 700, 700, 700]
 var joystick := Vector2.ZERO
 var touch_start := Vector2.ZERO
 var attack_timer := 0.0
@@ -27,6 +29,31 @@ var level_label: Label
 var attack_button: Button
 var toast: Label
 var camera_shake := 0.0
+var minimap: Control
+
+class Minimap extends Control:
+    var world_islands: Array[Vector3] = []
+    var player_ref: Node3D
+    func _process(_delta: float) -> void:
+        queue_redraw()
+    func _draw() -> void:
+        draw_style_box(_panel(), Rect2(Vector2.ZERO, size))
+        var center := size / 2.0
+        for i in world_islands.size():
+            var p: Vector2 = center + Vector2(world_islands[i].x, world_islands[i].z) * 0.72
+            var color := Color("#ff6b5e") if i >= 3 else Color("#68df9b")
+            draw_circle(p, 5.0 if i < 3 else 4.0, color)
+        if player_ref:
+            var pp := center + Vector2(player_ref.position.x, player_ref.position.z) * 0.72
+            draw_circle(pp, 6.0, Color("#ffe66d"))
+            draw_arc(pp, 9.0, 0, TAU, 20, Color.WHITE, 1.5)
+    func _panel() -> StyleBoxFlat:
+        var panel := StyleBoxFlat.new()
+        panel.bg_color = Color(0.02, 0.05, 0.12, 0.88)
+        panel.border_color = Color("#63c4d0")
+        panel.set_border_width_all(2)
+        panel.set_corner_radius_all(12)
+        return panel
 
 func _ready() -> void:
     _setup_environment()
@@ -107,8 +134,9 @@ func _build_world() -> void:
     for i in islands.size():
         var center: Vector3 = islands[i]
         var radius := 13.0 + float((i * 3) % 5)
-        _mesh_cylinder(radius, 1.2, Color("#d8b36a"), center + Vector3(0, -0.35, 0))
-        _mesh_cylinder(radius * 0.84, 1.0, Color("#3d9a55"), center + Vector3(0, 0.45, 0))
+        var strong := i >= 3
+        _mesh_cylinder(radius, 1.2, Color("#8c5c55") if strong else Color("#d8b36a"), center + Vector3(0, -0.35, 0))
+        _mesh_cylinder(radius * 0.84, 1.0, Color("#743c69") if strong else Color("#3d9a55"), center + Vector3(0, 0.45, 0))
         for tree_i in range(3 + i % 3):
             var angle := float(tree_i) * 2.1 + i
             var p := center + Vector3(cos(angle) * radius * 0.48, 2.2, sin(angle) * radius * 0.48)
@@ -118,7 +146,7 @@ func _build_world() -> void:
         _mesh_box(Vector3(0.22, 2.4, 0.22), Color("#5b371d"), center + Vector3(radius * 0.72, 1.4, radius * 0.48))
         _mesh_box(Vector3(2.0, 1.2, 0.12), Color("#f5dfad"), center + Vector3(radius * 0.72, 2.0, radius * 0.48))
         var title := Label3D.new()
-        title.text = str(i + 1) + ". " + ["Foosha", "Shells", "Orange", "Syrup", "Baratie", "Arlong", "Loguetown", "Armas"][i]
+        title.text = str(i + 1) + ". " + island_names[i] + ("  [LV." + str(island_required_level[i]) + "]" if strong else "")
         title.font_size = 32
         title.outline_size = 8
         title.modulate = Color("#fff0bd")
@@ -139,12 +167,13 @@ func _spawn_player() -> void:
     player_mesh = _mesh_cylinder(0.68, 2.6, Color("#d93431"), Vector3(0, 0, 0), player)
     var hat := _mesh_cylinder(0.95, 0.22, Color("#e3c24b"), Vector3(0, 1.45, 0), player)
     var brim := _mesh_cylinder(1.25, 0.12, Color("#e3c24b"), Vector3(0, 1.28, 0), player)
+    _mesh_cylinder(0.98, 0.10, Color("#c92d35"), Vector3(0, 1.34, 0), player)
     var shorts := _mesh_box(Vector3(1.0, 0.7, 0.85), Color("#3458ad"), Vector3(0, -1.0, 0), player)
     _mesh_box(Vector3(0.15, 0.2, 1.35), Color("#f5e0b4"), Vector3(0, 0.45, -0.64), player)
 
 func _spawn_enemies() -> void:
-    for i in range(18):
-        var island_index := 1 + i % 7
+    for i in range(30):
+        var island_index := 1 + i % (islands.size() - 1)
         var center: Vector3 = islands[island_index]
         var angle := float(i) * 1.93
         var enemy := CharacterBody3D.new()
@@ -156,15 +185,17 @@ func _spawn_enemies() -> void:
         capsule.height = 2.2
         shape.shape = capsule
         enemy.add_child(shape)
-        var body := _mesh_cylinder(0.58, 2.2, Color("#6c3da8") if i % 2 == 0 else Color("#263b70"), Vector3.ZERO, enemy)
+        var body := _mesh_cylinder(0.58, 2.2, Color("#b22d5a") if island_index >= 3 else (Color("#6c3da8") if i % 2 == 0 else Color("#263b70")), Vector3.ZERO, enemy)
         var hp_node := Label3D.new()
-        hp_node.text = "LV." + str(20 + island_index * 20)
+        hp_node.text = "LV." + str(max(20 + island_index * 20, island_required_level[island_index]))
         hp_node.font_size = 22
         hp_node.modulate = Color("#ffb2a8")
         hp_node.position = Vector3(0, 1.8, 0)
         hp_node.billboard = BaseMaterial3D.BILLBOARD_ENABLED
         enemy.add_child(hp_node)
-        enemies.append({"node": enemy, "hp": 60 + island_index * 30, "max_hp": 60 + island_index * 30, "cooldown": randf_range(0.4, 1.8), "home": center, "alive": true, "respawn": 0.0, "mesh": body})
+        var enemy_hp := 60 + island_index * 30
+        if island_index >= 3: enemy_hp = island_required_level[island_index] * 4
+        enemies.append({"node": enemy, "hp": enemy_hp, "max_hp": enemy_hp, "cooldown": randf_range(0.4, 1.8), "home": center, "alive": true, "respawn": 0.0, "mesh": body, "required": island_required_level[island_index]})
 
 func _setup_camera() -> void:
     camera = Camera3D.new()
@@ -201,6 +232,9 @@ func _update_enemies(delta: float) -> void:
                 e["hp"] = e["max_hp"]
                 e["alive"] = true
                 e["mesh"].visible = true
+            continue
+        if int(e["required"]) > level:
+            e["cooldown"] = 1.0
             continue
         e["cooldown"] = float(e["cooldown"]) - delta
         var dist := node.position.distance_to(player.position)
@@ -256,10 +290,11 @@ func _update_camera(delta: float) -> void:
 func _setup_ui() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
+    var vp := get_viewport().get_visible_rect().size
     var panel := ColorRect.new()
     panel.color = Color(0.02, 0.05, 0.12, 0.82)
     panel.position = Vector2(18, 18)
-    panel.size = Vector2(330, 105)
+    panel.size = Vector2(minf(360.0, vp.x * 0.72), 105)
     layer.add_child(panel)
     level_label = Label.new()
     level_label.position = Vector2(32, 28)
@@ -277,24 +312,25 @@ func _setup_ui() -> void:
     layer.add_child(status_label)
     toast = Label.new()
     toast.position = Vector2(0, 24)
-    toast.size = Vector2(1280, 50)
+    toast.size = Vector2(vp.x, 50)
     toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     toast.add_theme_font_size_override("font_size", 26)
     toast.add_theme_color_override("font_color", Color("#fff1a3"))
     layer.add_child(toast)
     var hint := Label.new()
     hint.text = "WASD / joystick  •  Espaço / ATACAR"
-    hint.position = Vector2(22, 675)
+    hint.position = Vector2(22, vp.y - 30)
     hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
     layer.add_child(hint)
     attack_button = Button.new()
     attack_button.text = "ATACAR"
-    attack_button.position = Vector2(1100, 575)
-    attack_button.size = Vector2(150, 100)
+    attack_button.position = Vector2(vp.x - 178, vp.y - 145)
+    attack_button.size = Vector2(155, 105)
     attack_button.add_theme_font_size_override("font_size", 24)
     attack_button.pressed.connect(_attack)
     layer.add_child(attack_button)
-    for data in [["◀", Vector2(45, 545), Vector2(70, 60), Vector2(-1, 0)], ["▶", Vector2(185, 545), Vector2(70, 60), Vector2(1, 0)], ["▲", Vector2(115, 485), Vector2(70, 60), Vector2(0, -1)], ["▼", Vector2(115, 605), Vector2(70, 60), Vector2(0, 1)]]:
+    var base := Vector2(125, vp.y - 128)
+    for data in [["◀", base + Vector2(-80, 0), Vector2(70, 60), Vector2(-1, 0)], ["▶", base + Vector2(80, 0), Vector2(70, 60), Vector2(1, 0)], ["▲", base + Vector2(0, -62), Vector2(70, 60), Vector2(0, -1)], ["▼", base + Vector2(0, 62), Vector2(70, 60), Vector2(0, 1)]]:
         var b := Button.new()
         b.text = data[0]
         b.position = data[1]
@@ -304,6 +340,12 @@ func _setup_ui() -> void:
         b.button_down.connect(func(): joystick = v)
         b.button_up.connect(func(): joystick = Vector2.ZERO)
         layer.add_child(b)
+    minimap = Minimap.new()
+    minimap.position = Vector2(vp.x - 190, 18)
+    minimap.size = Vector2(165, 165)
+    minimap.world_islands = islands
+    minimap.player_ref = player
+    layer.add_child(minimap)
 
 func _update_ui() -> void:
     if hp_bar == null: return
