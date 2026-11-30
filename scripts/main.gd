@@ -10,6 +10,13 @@ const SAVE_PATH := "user://one_piece_rpg_save.json"
 
 var player: CharacterBody3D
 var player_mesh: MeshInstance3D
+var player_head: MeshInstance3D
+var player_left_arm: Node3D
+var player_right_arm: Node3D
+var player_left_leg: Node3D
+var player_right_leg: Node3D
+var visible_fist: MeshInstance3D
+var equipped_weapon: Node3D
 var camera: Camera3D
 var enemies: Array[Dictionary] = []
 var islands: Array[Vector3] = [Vector3(-58, 0, -48), Vector3(0, 0, -58), Vector3(58, 0, -42), Vector3(-74, 0, 8), Vector3(-25, 0, 5), Vector3(28, 0, 7), Vector3(75, 0, 10), Vector3(-68, 0, 64), Vector3(-22, 0, 62), Vector3(30, 0, 63), Vector3(77, 0, 67), Vector3(-2, 0, 92), Vector3(55, 0, 98)]
@@ -48,19 +55,34 @@ var fly_button: Button
 var fan_button: Button
 var fruit_button: Button
 var fruit_menu: Panel
+var weapon_button: Button
+var weapon_menu: Panel
 var joystick_control: Control
 var jumping := false
 var jump_timer := 0.0
 var flying := false
 var flight_time := 0.0
 var fan_time := 0.0
+var run_time := 0.0
+var camera_yaw := 0.0
+var camera_pitch := -0.78
+var camera_dragging := false
+var camera_drag_start := Vector2.ZERO
+var camera_last_pos := Vector2.ZERO
 var current_fruit := "gomu"
+var current_weapon := "punho"
 var fruit_vendor_position := Vector3(13, 1.5, -47)
 var fruit_catalog := {
     "fogo": {"name": "Mera Mera — Fogo", "cost": 1200, "mult": 2.5, "color": Color("#ff6a2a")},
     "gelo": {"name": "Hie Hie — Gelo", "cost": 1800, "mult": 3.0, "color": Color("#75dfff")},
     "magma": {"name": "Magu Magu — Magma", "cost": 3000, "mult": 4.0, "color": Color("#ef3b22")},
     "lava": {"name": "Lava — Vulcão", "cost": 4500, "mult": 5.0, "color": Color("#ffb51b")}
+}
+var weapon_catalog := {
+    "espada_inicial": {"name": "Espada Inicial", "cost": 200, "skills": 1, "color": Color("#b9c4d0")},
+    "tres_espadas": {"name": "3 Espadas do Zoro", "cost": 1700, "skills": 3, "color": Color("#55c2d9")},
+    "mihawk": {"name": "Espada do Mihawk", "cost": 10000000, "skills": 9, "color": Color("#d9a441")},
+    "estilingue": {"name": "Estilingue do Usopp", "cost": 100, "skills": 1, "color": Color("#9b6a3e")}
 }
 
 class Minimap extends Control:
@@ -287,6 +309,7 @@ func _build_world() -> void:
     _mesh_cylinder(2.0, 0.25, Color("#e1c77e"), pirate_spawn + Vector3(14, 0.35, 9))
     _mesh_box(Vector3(4.0, 0.18, 0.35), Color("#f3e2b5"), pirate_spawn + Vector3(14, 0.55, 9))
     _build_fruit_vendor()
+    _build_weapon_shop()
     _build_boats()
 
 func _build_fruit_vendor() -> void:
@@ -304,6 +327,24 @@ func _build_fruit_vendor() -> void:
     sign.position = Vector3(0, 3.0, 0)
     sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     vendor.add_child(sign)
+
+func _build_weapon_shop() -> void:
+    var shop := Node3D.new()
+    shop.position = pirate_spawn + Vector3(-13, 1.5, -10)
+    add_child(shop)
+    _mesh_box(Vector3(5.0, 2.8, 4.0), Color("#51352b"), Vector3(0, -0.9, 0), shop)
+    _mesh_box(Vector3(5.5, 0.45, 4.5), Color("#c43f35"), Vector3(0, 0.8, 0), shop)
+    var sign := Label3D.new()
+    sign.text = "LOJA DE ARMAS"
+    sign.font_size = 28
+    sign.outline_size = 8
+    sign.modulate = Color("#ffe36d")
+    sign.position = Vector3(0, 2.5, -2.0)
+    sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    shop.add_child(sign)
+    for i in range(3):
+        var sword := _mesh_box(Vector3(0.12, 2.1, 0.12), Color("#d9e5ee"), Vector3(-1.4 + i * 1.4, 1.3, -2.0), shop)
+        sword.rotation_degrees.z = -18.0 + i * 18.0
 
 func _build_house(pos: Vector3, marine_house: bool) -> void:
     var house := Node3D.new()
@@ -350,15 +391,38 @@ func _spawn_player() -> void:
     capsule.height = 3.6
     shape.shape = capsule
     player.add_child(shape)
-    player_mesh = _mesh_cylinder(0.78, 3.3, Color("#d93431"), Vector3(0, 0, 0), player)
-    var hat := _mesh_cylinder(0.95, 0.22, Color("#e3c24b"), Vector3(0, 1.45, 0), player)
-    var brim := _mesh_cylinder(1.25, 0.12, Color("#e3c24b"), Vector3(0, 1.28, 0), player)
-    _mesh_cylinder(0.98, 0.10, Color("#c92d35"), Vector3(0, 1.34, 0), player)
-    var shorts := _mesh_box(Vector3(1.0, 0.7, 0.85), Color("#3458ad"), Vector3(0, -1.0, 0), player)
-    _mesh_box(Vector3(0.15, 0.2, 1.35), Color("#f5e0b4"), Vector3(0, 0.45, -0.64), player)
-    _mesh_sphere(0.62, Color("#f0b58f"), Vector3(0, 1.55, 0), player)
-    _mesh_box(Vector3(0.25, 1.35, 0.25), Color("#f0b58f"), Vector3(-0.82, 0.1, 0), player)
-    _mesh_box(Vector3(0.25, 1.35, 0.25), Color("#f0b58f"), Vector3(0.82, 0.1, 0), player)
+    player_mesh = _mesh_cylinder(0.82, 2.05, Color("#f2c52f"), Vector3(0, 0.45, 0), player)
+    var neck := _mesh_cylinder(0.22, 0.3, Color("#d99470"), Vector3(0, 1.48, 0), player)
+    player_head = _mesh_sphere(0.72, Color("#e0a078"), Vector3(0, 2.15, 0), player)
+    var hat := _mesh_cylinder(0.95, 0.22, Color("#e3c24b"), Vector3(0, 2.88, 0), player)
+    var brim := _mesh_cylinder(1.28, 0.12, Color("#e3c24b"), Vector3(0, 2.72, 0), player)
+    _mesh_cylinder(0.98, 0.10, Color("#c92d35"), Vector3(0, 2.78, 0), player)
+    _mesh_sphere(0.12, Color("#17151b"), Vector3(-0.25, 2.25, -0.64), player)
+    _mesh_sphere(0.12, Color("#17151b"), Vector3(0.25, 2.25, -0.64), player)
+    _mesh_box(Vector3(0.08, 0.08, 0.16), Color("#b76d58"), Vector3(0, 2.06, -0.68), player)
+    _mesh_box(Vector3(0.30, 0.07, 0.08), Color("#6c2530"), Vector3(0, 1.94, -0.67), player)
+    _mesh_box(Vector3(1.35, 0.78, 0.95), Color("#d93431"), Vector3(0, -0.65, 0), player)
+    _mesh_box(Vector3(0.95, 0.18, 0.95), Color("#f5e0b4"), Vector3(0, 0.98, -0.58), player)
+    player_left_arm = Node3D.new()
+    player_left_arm.position = Vector3(-0.98, 0.55, 0)
+    player.add_child(player_left_arm)
+    _mesh_cylinder(0.18, 1.35, Color("#e0a078"), Vector3(0, -0.45, 0), player_left_arm)
+    _mesh_sphere(0.23, Color("#e0a078"), Vector3(0, -1.15, -0.02), player_left_arm)
+    player_right_arm = Node3D.new()
+    player_right_arm.position = Vector3(0.98, 0.55, 0)
+    player.add_child(player_right_arm)
+    _mesh_cylinder(0.18, 1.35, Color("#e0a078"), Vector3(0, -0.45, 0), player_right_arm)
+    visible_fist = _mesh_sphere(0.25, Color("#e0a078"), Vector3(0, -1.15, -0.02), player_right_arm)
+    player_left_leg = Node3D.new()
+    player_left_leg.position = Vector3(-0.42, -1.05, 0)
+    player.add_child(player_left_leg)
+    _mesh_cylinder(0.22, 1.45, Color("#d93431"), Vector3(0, -0.65, 0), player_left_leg)
+    _mesh_box(Vector3(0.42, 0.22, 0.75), Color("#f0b58f"), Vector3(0, -1.38, -0.16), player_left_leg)
+    player_right_leg = Node3D.new()
+    player_right_leg.position = Vector3(0.42, -1.05, 0)
+    player.add_child(player_right_leg)
+    _mesh_cylinder(0.22, 1.45, Color("#d93431"), Vector3(0, -0.65, 0), player_right_leg)
+    _mesh_box(Vector3(0.42, 0.22, 0.75), Color("#f0b58f"), Vector3(0, -1.38, -0.16), player_right_leg)
     player.scale = Vector3(1.25, 1.25, 1.25)
 
 func _spawn_enemies() -> void:
@@ -407,6 +471,18 @@ func _update_player(delta: float) -> void:
     if input_vec.length() < 0.1: input_vec = joystick
     if input_vec.length() > 1.0: input_vec = input_vec.normalized()
     var dir := Vector3(input_vec.x, 0, input_vec.y)
+    var moving := dir.length() > 0.1
+    if moving and not on_boat:
+        run_time += delta * 11.0
+        player_left_leg.rotation.x = sin(run_time) * 0.62
+        player_right_leg.rotation.x = -sin(run_time) * 0.62
+        player_left_arm.rotation.x = -sin(run_time) * 0.48
+        player_right_arm.rotation.x = sin(run_time) * 0.48
+    elif not jumping and not flying:
+        player_left_leg.rotation.x = lerp(player_left_leg.rotation.x, 0.0, delta * 8.0)
+        player_right_leg.rotation.x = lerp(player_right_leg.rotation.x, 0.0, delta * 8.0)
+        player_left_arm.rotation.x = lerp(player_left_arm.rotation.x, 0.0, delta * 8.0)
+        player_right_arm.rotation.x = lerp(player_right_arm.rotation.x, 0.0, delta * 8.0)
     if on_boat:
         var boat_next := boat.position + dir * PLAYER_SPEED * delta * 1.65
         if _is_water_position(boat_next):
@@ -518,6 +594,10 @@ func _attack() -> void:
     attack_timer = 0.11 if fan_time > 0.0 else ATTACK_COOLDOWN
     attack_flash = 0.18
     camera_shake = 0.12
+    if player_right_arm:
+        var punch_tween := create_tween()
+        punch_tween.tween_property(player_right_arm, "rotation", Vector3(-0.25, 0, -0.9), 0.07)
+        punch_tween.tween_property(player_right_arm, "rotation", Vector3.ZERO, 0.18)
     var hit := false
     var power_name := "Gomu Gomu"
     var forward := -player.global_transform.basis.z
@@ -564,7 +644,9 @@ func _skill_effect(forward: Vector3) -> void:
 
 func _update_camera(delta: float) -> void:
     if camera == null: return
-    var target := player.position + Vector3(0, 27, 25)
+    var distance := 38.0
+    var offset := Vector3(sin(camera_yaw) * distance, 27.0 + sin(camera_pitch + 0.78) * 12.0, cos(camera_yaw) * distance)
+    var target := player.position + offset
     camera.position = camera.position.lerp(target, delta * 4.0)
     camera.look_at(player.position + Vector3(0, 0.5, 0))
     if camera_shake > 0:
@@ -603,6 +685,15 @@ func _setup_ui() -> void:
     toast.add_theme_font_size_override("font_size", 26)
     toast.add_theme_color_override("font_color", Color("#fff1a3"))
     layer.add_child(toast)
+    var crosshair := Label.new()
+    crosshair.text = "+"
+    crosshair.position = Vector2(vp.x * 0.5 - 18, vp.y * 0.5 - 28)
+    crosshair.size = Vector2(36, 56)
+    crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    crosshair.add_theme_font_size_override("font_size", 38)
+    crosshair.add_theme_color_override("font_color", Color(1, 1, 1, 0.82))
+    crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    layer.add_child(crosshair)
     var hint := Label.new()
     hint.text = "WASD / joystick  •  Espaço / ATACAR"
     hint.position = Vector2(22, vp.y - 30)
@@ -681,6 +772,14 @@ func _setup_ui() -> void:
     fruit_button.pressed.connect(_toggle_fruit_menu)
     layer.add_child(fruit_button)
     _setup_fruit_menu(layer, vp)
+    weapon_button = Button.new()
+    weapon_button.text = "ARMAS"
+    weapon_button.position = Vector2(vp.x - 190, 345)
+    weapon_button.size = Vector2(165, 42)
+    _style_button(weapon_button, Color("#5f3d2b"), Color("#a87542"))
+    weapon_button.pressed.connect(_toggle_weapon_menu)
+    layer.add_child(weapon_button)
+    _setup_weapon_menu(layer, vp)
     _setup_start_menu()
 
 func _ui_box(background: Color, border: Color, radius: int) -> StyleBoxFlat:
@@ -768,7 +867,7 @@ func _start_game(chosen_faction: String) -> void:
     game_started = true
     player.visible = true
     player.position = (marine_spawn if faction == "marine" else pirate_spawn) + Vector3(0, 1.6, 0)
-    player_mesh.material_override = _mat(Color("#2c70c9") if faction == "marine" else Color("#d93431"))
+    player_mesh.material_override = _mat(Color("#f2c52f"))
     menu_layer.queue_free()
     _toast("Marinheiro! Defenda a justiça." if faction == "marine" else "Pirata! A aventura começa!")
 
@@ -820,9 +919,57 @@ func _buy_fruit(fruit_id: String) -> void:
     if fruit_menu: fruit_menu.visible = false
     _toast("Comprou " + str(fruit["name"]) + "! Poder equipado.")
 
+func _setup_weapon_menu(layer: CanvasLayer, vp: Vector2) -> void:
+    weapon_menu = Panel.new()
+    weapon_menu.position = Vector2(vp.x * 0.5 - 235, vp.y * 0.5 - 230)
+    weapon_menu.size = Vector2(470, 455)
+    weapon_menu.add_theme_stylebox_override("panel", _ui_box(Color(0.04, 0.045, 0.07, 0.98), Color("#e3b341"), 22))
+    weapon_menu.visible = false
+    layer.add_child(weapon_menu)
+    var title := Label.new()
+    title.text = "LOJA DE ARMAS\nEscolha sua arma e suas skills"
+    title.position = Vector2(20, 16)
+    title.size = Vector2(430, 62)
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 21)
+    title.add_theme_color_override("font_color", Color("#ffe36d"))
+    weapon_menu.add_child(title)
+    var y := 92.0
+    for weapon_id in weapon_catalog.keys():
+        var weapon = weapon_catalog[weapon_id]
+        var b := Button.new()
+        b.text = str(weapon["name"]) + "  —  ฿" + str(weapon["cost"]) + "  |  " + str(weapon["skills"]) + " skills"
+        b.position = Vector2(22, y)
+        b.size = Vector2(426, 58)
+        _style_button(b, weapon["color"].darkened(0.45), weapon["color"])
+        b.pressed.connect(func(): _buy_weapon(str(weapon_id)))
+        weapon_menu.add_child(b)
+        y += 67.0
+    var close := Button.new()
+    close.text = "FECHAR"
+    close.position = Vector2(165, 382)
+    close.size = Vector2(140, 44)
+    _style_button(close, Color("#4f5260"), Color("#767b8c"))
+    close.pressed.connect(func(): weapon_menu.visible = false)
+    weapon_menu.add_child(close)
+
+func _toggle_weapon_menu() -> void:
+    if weapon_menu:
+        weapon_menu.visible = not weapon_menu.visible
+
+func _buy_weapon(weapon_id: String) -> void:
+    var weapon = weapon_catalog[weapon_id]
+    if coins < int(weapon["cost"]):
+        _toast("Dinheiro insuficiente para essa arma.")
+        return
+    coins -= int(weapon["cost"])
+    current_weapon = weapon_id
+    if weapon_menu: weapon_menu.visible = false
+    _toast("Equipou " + str(weapon["name"]) + " com " + str(weapon["skills"]) + " skills!")
+
 func _save_game() -> void:
     if not game_started or player == null: return
-    var data := {"faction": faction, "level": level, "kills": kills, "coins": coins, "hp": hp, "max_hp": max_hp, "x": player.position.x, "y": player.position.y, "z": player.position.z, "on_boat": on_boat, "version": 2}
+    var data := {"faction": faction, "level": level, "kills": kills, "coins": coins, "hp": hp, "max_hp": max_hp, "x": player.position.x, "y": player.position.y, "z": player.position.z, "on_boat": on_boat, "weapon": current_weapon, "version": 3}
     var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
     if file:
         file.store_string(JSON.stringify(data))
@@ -843,10 +990,11 @@ func _load_game() -> void:
     coins = int(data.get("coins", 15000))
     hp = int(data.get("hp", 220))
     max_hp = int(data.get("max_hp", 220))
+    current_weapon = str(data.get("weapon", "punho"))
     player.position = Vector3(float(data.get("x", pirate_spawn.x)), float(data.get("y", 1.6)), float(data.get("z", pirate_spawn.z)))
     game_started = true
     player.visible = true
-    player_mesh.material_override = _mat(Color("#2c70c9") if faction == "marine" else Color("#d93431"))
+    player_mesh.material_override = _mat(Color("#f2c52f"))
     if is_instance_valid(menu_layer): menu_layer.queue_free()
     _toast("Save carregado!")
 
@@ -856,6 +1004,13 @@ func _update_ui() -> void:
     hp_bar.value = hp
     level_label.text = ("MARINHA" if faction == "marine" else "PIRATA") + "  •  LV. %d" % level
     status_label.text = "HP %d/%d    ฿ %d    KOs %d" % [hp, max_hp, coins, kills]
+    if weapon_button:
+        var weapon_name := "Punho"
+        var skill_count := 0
+        if weapon_catalog.has(current_weapon):
+            weapon_name = str(weapon_catalog[current_weapon]["name"])
+            skill_count = int(weapon_catalog[current_weapon]["skills"])
+        weapon_button.text = "ARMAS\n" + weapon_name + " · " + str(skill_count) + " skills"
     if boat_button:
         boat_button.text = "DESEMBARCAR" if on_boat else "EMBARCAR"
 
@@ -871,18 +1026,32 @@ func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
         _attack()
         return
-    if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-        _attack()
+    if event is InputEventMouseButton:
+        if event.button_index == MOUSE_BUTTON_RIGHT:
+            camera_dragging = event.pressed
+            camera_last_pos = event.position
+        elif event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+            _attack()
         return
     if event is InputEventScreenTouch:
         if event.pressed:
             touch_start = event.position
+            camera_drag_start = event.position
+            camera_last_pos = event.position
+            camera_dragging = event.position.x > 500
         else:
             var delta: Vector2 = event.position - touch_start
+            camera_dragging = false
             if delta.length() > 20 and event.position.x < 500:
                 joystick = delta.normalized()
-            else:
+            elif delta.length() < 20 and event.position.x > 500:
                 _attack()
-    elif event is InputEventScreenDrag and event.position.x < 500:
-        var delta: Vector2 = event.position - touch_start
-        joystick = delta.limit_length(90.0) / 90.0
+    elif event is InputEventScreenDrag:
+        if camera_dragging:
+            var camera_delta: Vector2 = event.position - camera_last_pos
+            camera_yaw -= camera_delta.x * 0.012
+            camera_pitch = clampf(camera_pitch - camera_delta.y * 0.006, -1.15, -0.35)
+            camera_last_pos = event.position
+        elif event.position.x < 500:
+            var delta: Vector2 = event.position - touch_start
+            joystick = delta.limit_length(90.0) / 90.0

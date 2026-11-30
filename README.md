@@ -14,7 +14,7 @@ O projeto inclui a configuração base para Android arm64-v8a. O APK de testes �
 
 Não são usados assets comerciais ou downloads externos.
 
-## Sistemas da versão 1.4.0
+## Sistemas da versão 1.5.0
 
 A versão inclui tudo da 1.2.0 e acrescenta:
 
@@ -32,4 +32,12 @@ A versão inclui tudo da 1.2.0 e acrescenta:
 - barco bloqueado contra as áreas de terra para não atravessar ilhas;
 - frutas com preços a partir de 1.200 moedas;
 - efeitos visuais coloridos para ataques e habilidades das frutas;
-- personagem maior e mais alto, com balanço visível ao andar e pulo destacado.
+- personagem aumentado e mais alto, com balanço visível ao andar e pulo destacado.
+- personagem humano com cabeça, olhos, nariz, boca, braços e pernas;
+- camisa amarela sem mangas e calção vermelho até os joelhos;
+- animação de corrida com braços e pernas alternados;
+- braço e punho visíveis durante o ataque;
+- mira central para orientar os ataques;
+- câmera orbitável por arrasto no lado direito da tela, mostrando frente e costas;
+- loja de armas com Espada Inicial (฿200), 3 Espadas do Zoro (฿1.700), Espada do Mihawk (฿10.000.000) e Estilingue do Usopp (฿100);
+- contador de skills por arma: 1, 3, 9 e 1 respectivamente.
