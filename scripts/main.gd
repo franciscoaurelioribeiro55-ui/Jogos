@@ -2,7 +2,7 @@ extends Node3D
 ## One Piece RPG 3D - vertical slice mobile
 ## Mundo procedural para manter o projeto leve e sem assets externos.
 
-const WORLD_SIZE := 210.0
+const WORLD_SIZE := 260.0
 const PLAYER_SPEED := 11.0
 const ATTACK_RANGE := 5.2
 const ATTACK_COOLDOWN := 0.55
@@ -43,6 +43,25 @@ var boat_button: Button
 var save_button: Button
 var load_button: Button
 var autosave_timer := 0.0
+var jump_button: Button
+var fly_button: Button
+var fan_button: Button
+var fruit_button: Button
+var fruit_menu: Panel
+var joystick_control: Control
+var jumping := false
+var jump_timer := 0.0
+var flying := false
+var flight_time := 0.0
+var fan_time := 0.0
+var current_fruit := "gomu"
+var fruit_vendor_position := Vector3(13, 1.5, -47)
+var fruit_catalog := {
+    "fogo": {"name": "Mera Mera — Fogo", "cost": 12000, "mult": 2.5, "color": Color("#ff6a2a")},
+    "gelo": {"name": "Hie Hie — Gelo", "cost": 18000, "mult": 3.0, "color": Color("#75dfff")},
+    "magma": {"name": "Magu Magu — Magma", "cost": 30000, "mult": 4.0, "color": Color("#ef3b22")},
+    "lava": {"name": "Lava — Vulcão", "cost": 45000, "mult": 5.0, "color": Color("#ffb51b")}
+}
 
 class Minimap extends Control:
     var world_islands: Array[Vector3] = []
@@ -68,6 +87,45 @@ class Minimap extends Control:
         panel.set_corner_radius_all(12)
         return panel
 
+class OPVirtualJoystick extends Control:
+    signal vector_changed(value: Vector2)
+    var active := false
+    var value := Vector2.ZERO
+    var knob_radius := 34.0
+    func _ready() -> void:
+        mouse_filter = Control.MOUSE_FILTER_STOP
+        queue_redraw()
+    func _draw() -> void:
+        var c := size / 2.0
+        draw_circle(c, 78.0, Color(0.02, 0.10, 0.16, 0.70))
+        draw_arc(c, 78.0, 0, TAU, 48, Color("#72d6e6"), 4.0)
+        draw_circle(c + value * 38.0, knob_radius, Color("#2d99b2") if active else Color("#1e6f86"))
+        draw_arc(c + value * 38.0, knob_radius, 0, TAU, 32, Color.WHITE, 2.0)
+    func _gui_input(event: InputEvent) -> void:
+        if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+            active = event.pressed
+            if active: _update_value(event.position)
+            else:
+                value = Vector2.ZERO
+                vector_changed.emit(value)
+            queue_redraw()
+        elif event is InputEventMouseMotion and active:
+            _update_value(event.position)
+        elif event is InputEventScreenTouch:
+            active = event.pressed
+            if active: _update_value(event.position)
+            else:
+                value = Vector2.ZERO
+                vector_changed.emit(value)
+            queue_redraw()
+        elif event is InputEventScreenDrag and active:
+            _update_value(event.position)
+    func _update_value(pos: Vector2) -> void:
+        var delta := pos - size / 2.0
+        value = delta.limit_length(62.0) / 62.0
+        vector_changed.emit(value)
+        queue_redraw()
+
 func _ready() -> void:
     _setup_environment()
     _build_world()
@@ -88,6 +146,22 @@ func _process(delta: float) -> void:
     if autosave_timer <= 0.0:
         _save_game()
         autosave_timer = 15.0
+    if fan_time > 0.0:
+        fan_time -= delta
+        if attack_timer <= 0.0: _attack()
+    if flying:
+        flight_time -= delta
+        player.position.y = 5.0
+        if flight_time <= 0.0:
+            flying = false
+            player.position.y = 1.6
+            _toast("O voo acabou!")
+    elif jumping:
+        jump_timer -= delta
+        player.position.y = 1.6 + sin((0.8 - jump_timer) / 0.8 * PI) * 3.2
+        if jump_timer <= 0.0:
+            jumping = false
+            player.position.y = 1.6
     _update_player(delta)
     _update_enemies(delta)
     _update_camera(delta)
@@ -166,7 +240,7 @@ func _build_world() -> void:
                 foam.rotation_degrees.y = float((x * 7 + z * 3) % 35)
     for i in islands.size():
         var center: Vector3 = islands[i]
-        var radius := 18.0 + float((i * 3) % 6)
+        var radius := 24.0 + float((i * 3) % 8)
         var strong := i >= 3
         var shore_color := Color("#8c5c55") if strong else (Color("#b9c8d7") if i == 0 else Color("#d8b36a"))
         var grass_color := Color("#743c69") if strong else (Color("#3978a8") if i == 0 else (Color("#9b3941") if i == 1 else Color("#4daf65")))
@@ -190,7 +264,8 @@ func _build_world() -> void:
             var p := center + Vector3(cos(angle) * radius * 0.48, 2.2, sin(angle) * radius * 0.48)
             _mesh_cylinder(0.32, 2.4, Color("#6b3f25"), p)
             _mesh_cylinder(1.35, 1.5, Color("#1d713d"), p + Vector3(0, 1.6, 0))
-        _mesh_box(Vector3(5.5, 0.35, 3.0), Color("#8c5a30"), center + Vector3(radius * 0.72, 0.3, radius * 0.48))
+        _mesh_box(Vector3(8.0, 0.45, 4.5), Color("#8c5a30"), center + Vector3(radius * 0.72, 0.3, radius * 0.48))
+        _mesh_box(Vector3(8.8, 0.18, 5.3), Color("#d9c28b"), center + Vector3(radius * 0.72, 0.6, radius * 0.48))
         _mesh_box(Vector3(0.22, 2.4, 0.22), Color("#5b371d"), center + Vector3(radius * 0.72, 1.4, radius * 0.48))
         _mesh_box(Vector3(2.0, 1.2, 0.12), Color("#f5dfad"), center + Vector3(radius * 0.72, 2.0, radius * 0.48))
         var title := Label3D.new()
@@ -209,7 +284,26 @@ func _build_world() -> void:
             _mesh_box(Vector3(0.3, 5.0, 0.3), Color("#5b371d"), center + Vector3(radius * 0.35, 2.7, 0))
             _mesh_box(Vector3(3.4, 2.0, 0.14), Color("#262738"), center + Vector3(radius * 0.35, 4.0, 0))
         _build_house(center + Vector3(-radius * 0.48, 0, -radius * 0.48), i == 0)
+    _mesh_cylinder(2.0, 0.25, Color("#e1c77e"), pirate_spawn + Vector3(14, 0.35, 9))
+    _mesh_box(Vector3(4.0, 0.18, 0.35), Color("#f3e2b5"), pirate_spawn + Vector3(14, 0.55, 9))
+    _build_fruit_vendor()
     _build_boats()
+
+func _build_fruit_vendor() -> void:
+    var vendor := Node3D.new()
+    vendor.position = fruit_vendor_position
+    add_child(vendor)
+    _mesh_cylinder(0.65, 2.4, Color("#8640a8"), Vector3.ZERO, vendor)
+    _mesh_sphere(0.55, Color("#d99b78"), Vector3(0, 1.55, 0), vendor)
+    _mesh_box(Vector3(2.8, 1.3, 1.8), Color("#8f5229"), Vector3(0, -0.7, 0), vendor)
+    var sign := Label3D.new()
+    sign.text = "VENDEDOR DE FRUTAS"
+    sign.font_size = 24
+    sign.outline_size = 7
+    sign.modulate = Color("#ffe36d")
+    sign.position = Vector3(0, 3.0, 0)
+    sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    vendor.add_child(sign)
 
 func _build_house(pos: Vector3, marine_house: bool) -> void:
     var house := Node3D.new()
@@ -333,10 +427,10 @@ func _update_player(delta: float) -> void:
 
 func _is_land_position(pos: Vector3) -> bool:
     for i in range(3):
-        if Vector2(pos.x - islands[i].x, pos.z - islands[i].z).length() <= 15.0:
+        if Vector2(pos.x - islands[i].x, pos.z - islands[i].z).length() <= 28.0:
             return true
     for i in range(3, islands.size()):
-        if Vector2(pos.x - islands[i].x, pos.z - islands[i].z).length() <= 23.0:
+        if Vector2(pos.x - islands[i].x, pos.z - islands[i].z).length() <= 34.0:
             return true
     return false
 
@@ -344,7 +438,7 @@ func _toggle_boat() -> void:
     if not game_started: return
     if on_boat:
         on_boat = false
-        player.position = boat.position + Vector3(3.0, 1.6, 0)
+        player.position = pirate_spawn + Vector3(14, 1.6, 9)
         _toast("Você desembarcou!")
     elif player.position.distance_to(boat.position) < 28.0:
         on_boat = true
@@ -352,6 +446,28 @@ func _toggle_boat() -> void:
         _toast("Embarcou! Use os botões para navegar.")
     else:
         _toast("Chegue perto do barco para embarcar.")
+
+func _jump() -> void:
+    if not game_started or on_boat or flying or jumping: return
+    jumping = true
+    jump_timer = 0.8
+    _toast("Pulo!")
+
+func _toggle_flight() -> void:
+    if not game_started or on_boat: return
+    if flying:
+        flying = false
+        player.position.y = 1.6
+        _toast("Você pousou.")
+    else:
+        flying = true
+        flight_time = 4.0
+        _toast("Voo elástico! 4 segundos.")
+
+func _fan_attack() -> void:
+    if not game_started or on_boat: return
+    fan_time = 1.2
+    _toast("Ventilador: vários tapas por segundo!")
 
 func _update_enemies(delta: float) -> void:
     for e in enemies:
@@ -383,10 +499,11 @@ func _update_enemies(delta: float) -> void:
 
 func _attack() -> void:
     if attack_timer > 0: return
-    attack_timer = ATTACK_COOLDOWN
+    attack_timer = 0.11 if fan_time > 0.0 else ATTACK_COOLDOWN
     attack_flash = 0.18
     camera_shake = 0.12
     var hit := false
+    var power_name := "Gomu Gomu"
     var forward := -player.global_transform.basis.z
     for e in enemies:
         if not e["alive"]: continue
@@ -394,7 +511,12 @@ func _attack() -> void:
         var offset: Vector3 = node.global_position - player.global_position
         var distance := offset.length()
         if distance <= ATTACK_RANGE and (distance < 2.0 or forward.dot(offset.normalized()) > 0.1):
-            e["hp"] = int(e["hp"]) - 35
+            var power_mult := 1.0
+            if fruit_catalog.has(current_fruit):
+                power_mult = float(fruit_catalog[current_fruit]["mult"])
+                power_name = str(fruit_catalog[current_fruit]["name"])
+            var hit_damage := int(35.0 * power_mult)
+            e["hp"] = int(e["hp"]) - hit_damage
             hit = true
             var flash: MeshInstance3D = e["mesh"]
             flash.material_override = _mat(Color("#ffd54a"), 0.5, Color("#ff8427"))
@@ -404,11 +526,11 @@ func _attack() -> void:
                 e["respawn"] = 4.0
                 e["mesh"].visible = false
                 kills += 1
-                coins += 250
+                coins += 250 + int(e["required"]) * 2
                 level = 6 + kills / 3
                 max_hp = 220 + level * 16
                 hp = min(max_hp, hp + 40)
-    _toast("Gomu Gomu no Pistol!" if hit else "Ataque!")
+    _toast(("Ventilador de tapas!" if fan_time > 0.0 else power_name + "!" ) if hit else "Ataque!")
 
 func _update_camera(delta: float) -> void:
     if camera == null: return
@@ -464,18 +586,36 @@ func _setup_ui() -> void:
     _style_button(attack_button, Color("#b52b45"), Color("#ef5d57"))
     attack_button.pressed.connect(_attack)
     layer.add_child(attack_button)
-    var base := Vector2(125, vp.y - 128)
-    for data in [["◀", base + Vector2(-80, 0), Vector2(70, 60), Vector2(-1, 0)], ["▶", base + Vector2(80, 0), Vector2(70, 60), Vector2(1, 0)], ["▲", base + Vector2(0, -62), Vector2(70, 60), Vector2(0, -1)], ["▼", base + Vector2(0, 62), Vector2(70, 60), Vector2(0, 1)]]:
-        var b := Button.new()
-        b.text = data[0]
-        b.position = data[1]
-        b.size = data[2]
-        b.add_theme_font_size_override("font_size", 24)
-        _style_button(b, Color("#16516a"), Color("#2e8ba0"))
-        var v: Vector2 = data[3]
-        b.button_down.connect(func(): joystick = v)
-        b.button_up.connect(func(): joystick = Vector2.ZERO)
-        layer.add_child(b)
+    var js := OPVirtualJoystick.new()
+    joystick_control = js
+    js.position = Vector2(26, vp.y - 202)
+    js.size = Vector2(180, 180)
+    js.vector_changed.connect(func(v): joystick = v)
+    layer.add_child(js)
+    fan_button = Button.new()
+    fan_button.text = "TAPAS\n×"
+    fan_button.position = Vector2(vp.x - 290, vp.y - 132)
+    fan_button.size = Vector2(86, 86)
+    fan_button.add_theme_font_size_override("font_size", 17)
+    _style_button(fan_button, Color("#703f91"), Color("#a967c7"))
+    fan_button.pressed.connect(_fan_attack)
+    layer.add_child(fan_button)
+    jump_button = Button.new()
+    jump_button.text = "PULO"
+    jump_button.position = Vector2(vp.x - 390, vp.y - 132)
+    jump_button.size = Vector2(86, 86)
+    jump_button.add_theme_font_size_override("font_size", 16)
+    _style_button(jump_button, Color("#1d7292"), Color("#42b7d3"))
+    jump_button.pressed.connect(_jump)
+    layer.add_child(jump_button)
+    fly_button = Button.new()
+    fly_button.text = "VOAR\n4s"
+    fly_button.position = Vector2(vp.x - 290, vp.y - 232)
+    fly_button.size = Vector2(86, 86)
+    fly_button.add_theme_font_size_override("font_size", 16)
+    _style_button(fly_button, Color("#99702b"), Color("#d7ad46"))
+    fly_button.pressed.connect(_toggle_flight)
+    layer.add_child(fly_button)
     minimap = Minimap.new()
     minimap.position = Vector2(vp.x - 190, 18)
     minimap.size = Vector2(165, 165)
@@ -503,6 +643,14 @@ func _setup_ui() -> void:
     _style_button(load_button, Color("#69518e"), Color("#9a75c4"))
     load_button.pressed.connect(_load_game)
     layer.add_child(load_button)
+    fruit_button = Button.new()
+    fruit_button.text = "FRUTAS"
+    fruit_button.position = Vector2(vp.x - 190, 295)
+    fruit_button.size = Vector2(165, 42)
+    _style_button(fruit_button, Color("#9b5c27"), Color("#d88739"))
+    fruit_button.pressed.connect(_toggle_fruit_menu)
+    layer.add_child(fruit_button)
+    _setup_fruit_menu(layer, vp)
     _setup_start_menu()
 
 func _ui_box(background: Color, border: Color, radius: int) -> StyleBoxFlat:
@@ -514,9 +662,9 @@ func _ui_box(background: Color, border: Color, radius: int) -> StyleBoxFlat:
     return box
 
 func _style_button(button: Button, normal: Color, hover: Color) -> void:
-    button.add_theme_stylebox_override("normal", _ui_box(normal, Color(1, 1, 1, 0.25), 16))
-    button.add_theme_stylebox_override("hover", _ui_box(hover, Color.WHITE, 16))
-    button.add_theme_stylebox_override("pressed", _ui_box(Color("#f0b83d"), Color.WHITE, 16))
+    button.add_theme_stylebox_override("normal", _ui_box(normal, Color(1, 1, 1, 0.25), 30))
+    button.add_theme_stylebox_override("hover", _ui_box(hover, Color.WHITE, 30))
+    button.add_theme_stylebox_override("pressed", _ui_box(Color("#f0b83d"), Color.WHITE, 30))
     button.add_theme_color_override("font_color", Color.WHITE)
     button.add_theme_color_override("font_hover_color", Color.WHITE)
 
@@ -593,6 +741,54 @@ func _start_game(chosen_faction: String) -> void:
     player_mesh.material_override = _mat(Color("#2c70c9") if faction == "marine" else Color("#d93431"))
     menu_layer.queue_free()
     _toast("Marinheiro! Defenda a justiça." if faction == "marine" else "Pirata! A aventura começa!")
+
+func _setup_fruit_menu(layer: CanvasLayer, vp: Vector2) -> void:
+    fruit_menu = Panel.new()
+    fruit_menu.position = Vector2(vp.x * 0.5 - 210, vp.y * 0.5 - 205)
+    fruit_menu.size = Vector2(420, 410)
+    fruit_menu.add_theme_stylebox_override("panel", _ui_box(Color(0.03, 0.07, 0.12, 0.97), Color("#ffd166"), 22))
+    fruit_menu.visible = false
+    layer.add_child(fruit_menu)
+    var title := Label.new()
+    title.text = "VENDEDOR DE FRUTAS\nJunte dinheiro e compre poderes"
+    title.position = Vector2(20, 18)
+    title.size = Vector2(380, 62)
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 21)
+    title.add_theme_color_override("font_color", Color("#ffe36d"))
+    fruit_menu.add_child(title)
+    var y := 95.0
+    for fruit_id in fruit_catalog.keys():
+        var fruit = fruit_catalog[fruit_id]
+        var b := Button.new()
+        b.text = str(fruit["name"]) + "  —  ฿" + str(fruit["cost"])
+        b.position = Vector2(28, y)
+        b.size = Vector2(364, 52)
+        _style_button(b, fruit["color"].darkened(0.38), fruit["color"])
+        b.pressed.connect(func(): _buy_fruit(str(fruit_id)))
+        fruit_menu.add_child(b)
+        y += 63.0
+    var close := Button.new()
+    close.text = "FECHAR"
+    close.position = Vector2(145, 350)
+    close.size = Vector2(130, 42)
+    _style_button(close, Color("#4f5260"), Color("#767b8c"))
+    close.pressed.connect(func(): fruit_menu.visible = false)
+    fruit_menu.add_child(close)
+
+func _toggle_fruit_menu() -> void:
+    if fruit_menu:
+        fruit_menu.visible = not fruit_menu.visible
+
+func _buy_fruit(fruit_id: String) -> void:
+    var fruit = fruit_catalog[fruit_id]
+    if coins < int(fruit["cost"]):
+        _toast("Dinheiro insuficiente! Derrote NPCs para ganhar ฿.")
+        return
+    coins -= int(fruit["cost"])
+    current_fruit = fruit_id
+    if fruit_menu: fruit_menu.visible = false
+    _toast("Comprou " + str(fruit["name"]) + "! Poder equipado.")
 
 func _save_game() -> void:
     if not game_started or player == null: return

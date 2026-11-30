@@ -6,14 +6,25 @@ Protótipo 3D mobile inspirado no RPG Pygame original anexado. A migração usa 
 
 1. Abra a pasta no Godot 4.7+.
 2. Execute `main.tscn`.
-3. No desktop, use WASD/setas e Espaço/clique para atacar. No Android, use o joystick e o botão ATACAR.
+3. No desktop, use WASD/setas e Espaço/clique para atacar. No Android, use o joystick redondo e os botões de ação.
 
 ## Exportar APK
 
-O projeto inclui a configuração base para Android. O APK release arm64-v8a está disponível na release do GitHub. Para gerar uma assinatura de produção, substitua a chave debug por uma keystore própria.
+O projeto inclui a configuração base para Android arm64-v8a. O APK de testes é assinado com a chave debug do Godot; para distribuição pública, substitua-a por uma keystore própria.
 
 Não são usados assets comerciais ou downloads externos.
 
-## Sistemas da versão 1.2.0
+## Sistemas da versão 1.3.0
 
-A versão inclui retratos das facções, grama verde com flores, casas separadas das áreas de NPCs, barco navegável, bloqueio de caminhada na água, botões de embarcar/salvar/carregar e save local automático.
+A versão inclui tudo da 1.2.0 e acrescenta:
+
+- ilhas e portos ampliados, com desembarque fixo em área caminhável;
+- joystick virtual circular com controle por mouse e toque;
+- botões arredondados para ataque, ventilador, pulo, voo, barco, frutas e save;
+- ataque contínuo “Ventilador” com vários tapas por segundo;
+- pulo e voo limitado a 4 segundos;
+- vendedor de frutas com poderes de fogo, gelo, magma e lava;
+- compra de frutas usando dinheiro obtido ao derrotar NPCs;
+- barcos navegáveis e bloqueio de caminhada na água;
+- salvamento automático e manual, com carregar save;
+- grama verde com flores, casas afastadas dos NPCs e minimapa.
