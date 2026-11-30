@@ -1,6 +1,6 @@
-# One Piece RPG 3D v1.0.0
+# One Piece RPG 3D v1.1.0
 
-Primeira versão jogável 3D para Android, migrada do protótipo Pygame anexado.
+Atualização visual e de jogabilidade do RPG 3D para Android.
 
 ## Incluído
 
@@ -12,6 +12,9 @@ Primeira versão jogável 3D para Android, migrada do protótipo Pygame anexado.
 - combate com Gomu Gomu no Pistol e feedback visual;
 - HUD responsivo e controles para WASD, teclado, mouse, joystick e toque;
 - APK arm64-v8a assinado com a chave debug do Godot para testes;
-- personagem com chapéu de palha detalhado e faixa vermelha.
+- personagem com chapéu de palha detalhado e faixa vermelha;
+- tela inicial com escolha entre Marinheiro e Pirata;
+- nascimento azul na ilha da Marinha ou vermelho na ilha dos Piratas;
+- ilhas maiores, grama procedural mais detalhada, barra de vida estilizada e botões touch maiores.
 
 > Para distribuição pública, gere uma nova exportação assinada com uma keystore de produção própria.

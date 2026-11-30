@@ -1,6 +1,6 @@
 # Jogos — One Piece RPG 3D
 
-Protótipo 3D mobile inspirado no RPG Pygame original anexado. A migração usa Godot 4 e cria o mundo com geometria procedural: mar, 3 ilhas iniciais, 10 ilhas avançadas para NPCs de nível 200, 300 e 700, docas, minimapa, personagem com chapéu de palha, inimigos, combate, câmera em perspectiva, HUD e controles de toque.
+Protótipo 3D mobile inspirado no RPG Pygame original anexado. A migração usa Godot 4 e cria o mundo com geometria procedural, tela inicial de facção e nascimento separado: mar, 3 ilhas iniciais, 10 ilhas avançadas para NPCs de nível 200, 300 e 700, docas, minimapa, personagem com chapéu de palha, inimigos, combate, câmera em perspectiva, HUD e controles de toque.
 
 ## Executar
 

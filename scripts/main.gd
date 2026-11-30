@@ -30,6 +30,12 @@ var attack_button: Button
 var toast: Label
 var camera_shake := 0.0
 var minimap: Control
+var menu_layer: CanvasLayer
+var gameplay_layer: CanvasLayer
+var faction := "pirate"
+var game_started := false
+var marine_spawn := Vector3(-58, 0, -48)
+var pirate_spawn := Vector3(0, 0, -58)
 
 class Minimap extends Control:
     var world_islands: Array[Vector3] = []
@@ -65,6 +71,9 @@ func _ready() -> void:
     _toast("Bem-vindo à Grand Line 3D!")
 
 func _process(delta: float) -> void:
+    if not game_started:
+        _update_camera(delta)
+        return
     attack_timer = maxf(0.0, attack_timer - delta)
     attack_flash = maxf(0.0, attack_flash - delta)
     camera_shake = maxf(0.0, camera_shake - delta)
@@ -133,10 +142,18 @@ func _build_world() -> void:
                 foam.rotation_degrees.y = float((x * 7 + z * 3) % 35)
     for i in islands.size():
         var center: Vector3 = islands[i]
-        var radius := 13.0 + float((i * 3) % 5)
+        var radius := 18.0 + float((i * 3) % 6)
         var strong := i >= 3
-        _mesh_cylinder(radius, 1.2, Color("#8c5c55") if strong else Color("#d8b36a"), center + Vector3(0, -0.35, 0))
-        _mesh_cylinder(radius * 0.84, 1.0, Color("#743c69") if strong else Color("#3d9a55"), center + Vector3(0, 0.45, 0))
+        var shore_color := Color("#8c5c55") if strong else (Color("#b9c8d7") if i == 0 else Color("#d8b36a"))
+        var grass_color := Color("#743c69") if strong else (Color("#3978a8") if i == 0 else (Color("#9b3941") if i == 1 else Color("#4daf65")))
+        _mesh_cylinder(radius, 1.5, shore_color, center + Vector3(0, -0.35, 0))
+        _mesh_cylinder(radius * 0.84, 1.2, grass_color, center + Vector3(0, 0.45, 0))
+        for grass_i in range(16 + i % 5 * 3):
+            var grass_angle := float(grass_i) * 2.399 + i * 0.41
+            var grass_dist := radius * (0.18 + float((grass_i * 17) % 65) / 100.0)
+            var blade_pos := center + Vector3(cos(grass_angle) * grass_dist, 1.45, sin(grass_angle) * grass_dist)
+            var blade := _mesh_cylinder(0.11, 0.72 + float(grass_i % 3) * 0.12, Color("#8de47d") if i != 1 else Color("#d87562"), blade_pos)
+            blade.rotation_degrees.z = float((grass_i * 17) % 22 - 11)
         for tree_i in range(3 + i % 3):
             var angle := float(tree_i) * 2.1 + i
             var p := center + Vector3(cos(angle) * radius * 0.48, 2.2, sin(angle) * radius * 0.48)
@@ -146,17 +163,25 @@ func _build_world() -> void:
         _mesh_box(Vector3(0.22, 2.4, 0.22), Color("#5b371d"), center + Vector3(radius * 0.72, 1.4, radius * 0.48))
         _mesh_box(Vector3(2.0, 1.2, 0.12), Color("#f5dfad"), center + Vector3(radius * 0.72, 2.0, radius * 0.48))
         var title := Label3D.new()
-        title.text = str(i + 1) + ". " + island_names[i] + ("  [LV." + str(island_required_level[i]) + "]" if strong else "")
+        title.text = str(i + 1) + ". " + ("MARINHA" if i == 0 else ("PIRATAS  ☠" if i == 1 else island_names[i])) + ("  [LV." + str(island_required_level[i]) + "]" if strong else "")
         title.font_size = 32
         title.outline_size = 8
         title.modulate = Color("#fff0bd")
         title.position = center + Vector3(0, 5.0, 0)
         title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
         add_child(title)
+        if i == 0:
+            _mesh_box(Vector3(0.35, 5.5, 0.35), Color("#d8e7f4"), center + Vector3(-radius * 0.35, 3.0, 0))
+            _mesh_box(Vector3(3.0, 1.9, 0.16), Color("#3c86cf"), center + Vector3(-radius * 0.35, 4.4, 0))
+            _mesh_box(Vector3(1.5, 0.75, 0.18), Color.WHITE, center + Vector3(-radius * 0.35, 4.4, -0.04))
+        if i == 1:
+            _mesh_box(Vector3(0.3, 5.0, 0.3), Color("#5b371d"), center + Vector3(radius * 0.35, 2.7, 0))
+            _mesh_box(Vector3(3.4, 2.0, 0.14), Color("#262738"), center + Vector3(radius * 0.35, 4.0, 0))
 
 func _spawn_player() -> void:
     player = CharacterBody3D.new()
     player.position = islands[0] + Vector3(0, 1.6, 0)
+    player.visible = false
     add_child(player)
     var shape := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
@@ -288,9 +313,10 @@ func _update_camera(delta: float) -> void:
         camera.position += Vector3(randf_range(-camera_shake, camera_shake), randf_range(-camera_shake, camera_shake), 0)
 
 func _setup_ui() -> void:
-    var layer := CanvasLayer.new()
-    add_child(layer)
     var vp := get_viewport().get_visible_rect().size
+    gameplay_layer = CanvasLayer.new()
+    add_child(gameplay_layer)
+    var layer := gameplay_layer
     var panel := ColorRect.new()
     panel.color = Color(0.02, 0.05, 0.12, 0.82)
     panel.position = Vector2(18, 18)
@@ -304,6 +330,8 @@ func _setup_ui() -> void:
     hp_bar.position = Vector2(32, 62)
     hp_bar.size = Vector2(290, 20)
     hp_bar.show_percentage = false
+    hp_bar.add_theme_stylebox_override("background", _ui_box(Color("#351d2c"), Color("#7c3e53"), 10))
+    hp_bar.add_theme_stylebox_override("fill", _ui_box(Color("#e43d5b"), Color("#ff9b6b"), 10))
     layer.add_child(hp_bar)
     status_label = Label.new()
     status_label.position = Vector2(32, 135)
@@ -327,6 +355,7 @@ func _setup_ui() -> void:
     attack_button.position = Vector2(vp.x - 178, vp.y - 145)
     attack_button.size = Vector2(155, 105)
     attack_button.add_theme_font_size_override("font_size", 24)
+    _style_button(attack_button, Color("#b52b45"), Color("#ef5d57"))
     attack_button.pressed.connect(_attack)
     layer.add_child(attack_button)
     var base := Vector2(125, vp.y - 128)
@@ -336,6 +365,7 @@ func _setup_ui() -> void:
         b.position = data[1]
         b.size = data[2]
         b.add_theme_font_size_override("font_size", 24)
+        _style_button(b, Color("#16516a"), Color("#2e8ba0"))
         var v: Vector2 = data[3]
         b.button_down.connect(func(): joystick = v)
         b.button_up.connect(func(): joystick = Vector2.ZERO)
@@ -346,6 +376,82 @@ func _setup_ui() -> void:
     minimap.world_islands = islands
     minimap.player_ref = player
     layer.add_child(minimap)
+    _setup_start_menu()
+
+func _ui_box(background: Color, border: Color, radius: int) -> StyleBoxFlat:
+    var box := StyleBoxFlat.new()
+    box.bg_color = background
+    box.border_color = border
+    box.set_border_width_all(2)
+    box.set_corner_radius_all(radius)
+    return box
+
+func _style_button(button: Button, normal: Color, hover: Color) -> void:
+    button.add_theme_stylebox_override("normal", _ui_box(normal, Color(1, 1, 1, 0.25), 16))
+    button.add_theme_stylebox_override("hover", _ui_box(hover, Color.WHITE, 16))
+    button.add_theme_stylebox_override("pressed", _ui_box(Color("#f0b83d"), Color.WHITE, 16))
+    button.add_theme_color_override("font_color", Color.WHITE)
+    button.add_theme_color_override("font_hover_color", Color.WHITE)
+
+func _setup_start_menu() -> void:
+    menu_layer = CanvasLayer.new()
+    add_child(menu_layer)
+    var root := Control.new()
+    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    menu_layer.add_child(root)
+    var shade := ColorRect.new()
+    shade.color = Color(0.015, 0.04, 0.10, 0.94)
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.add_child(shade)
+    var vp := get_viewport().get_visible_rect().size
+    var title := Label.new()
+    title.text = "ONE PIECE\nRPG 3D"
+    title.position = Vector2(0, 62)
+    title.size = Vector2(vp.x, 150)
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 58)
+    title.add_theme_color_override("font_color", Color("#ffe66d"))
+    root.add_child(title)
+    var subtitle := Label.new()
+    subtitle.text = "Escolha seu caminho na Grand Line"
+    subtitle.position = Vector2(0, 220)
+    subtitle.size = Vector2(vp.x, 40)
+    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.add_theme_font_size_override("font_size", 22)
+    subtitle.add_theme_color_override("font_color", Color("#a9d8e6"))
+    root.add_child(subtitle)
+    var marine := Button.new()
+    marine.text = "⚓  MARINHEIRO\nIlha da Marinha"
+    marine.position = Vector2(vp.x * 0.16, 330)
+    marine.size = Vector2(300, 145)
+    marine.add_theme_font_size_override("font_size", 24)
+    _style_button(marine, Color("#14528a"), Color("#2d91d3"))
+    marine.pressed.connect(func(): _start_game("marine"))
+    root.add_child(marine)
+    var pirate := Button.new()
+    pirate.text = "☠  PIRATA\nIlha dos Piratas"
+    pirate.position = Vector2(vp.x * 0.60, 330)
+    pirate.size = Vector2(300, 145)
+    pirate.add_theme_font_size_override("font_size", 24)
+    _style_button(pirate, Color("#8f293d"), Color("#d54755"))
+    pirate.pressed.connect(func(): _start_game("pirate"))
+    root.add_child(pirate)
+    var foot := Label.new()
+    foot.text = "Marinheiro nasce azul  •  Pirata nasce vermelho"
+    foot.position = Vector2(0, vp.y - 70)
+    foot.size = Vector2(vp.x, 35)
+    foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    foot.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+    root.add_child(foot)
+
+func _start_game(chosen_faction: String) -> void:
+    faction = chosen_faction
+    game_started = true
+    player.visible = true
+    player.position = (marine_spawn if faction == "marine" else pirate_spawn) + Vector3(0, 1.6, 0)
+    player_mesh.material_override = _mat(Color("#2c70c9") if faction == "marine" else Color("#d93431"))
+    menu_layer.queue_free()
+    _toast("Marinheiro! Defenda a justiça." if faction == "marine" else "Pirata! A aventura começa!")
 
 func _update_ui() -> void:
     if hp_bar == null: return
