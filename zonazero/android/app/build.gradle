@@ -1,0 +1,25 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.zonazero.game'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.zonazero.game'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    buildTypes {
+        release {
+            // A release do protótipo usa a chave debug para permanecer reproduzível no CI.
+            // O APK é instalável; uma chave de distribuição pode ser adicionada depois.
+            signingConfig signingConfigs.debug
+            minifyEnabled false
+        }
+    }
+}

@@ -1,0 +1,74 @@
+name: Zona Zero 3D Android Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'zonazero-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Build APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web game
+        run: pnpm build
+
+      - name: Copy web game into Android assets
+        run: |
+          rm -rf android/app/src/main/assets/www
+          mkdir -p android/app/src/main/assets/www
+          cp -R dist/. android/app/src/main/assets/www/
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build signed APK
+        working-directory: android
+        run: gradle --no-daemon --stacktrace assembleRelease
+
+      - name: Prepare release files
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/release/app-release.apk release/ZonaZero3D-${GITHUB_REF_NAME:-dev}.apk
+          sha256sum release/*.apk | tee release/SHA256SUMS.txt
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zona-zero-3d-apk
+          path: release/*
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Zona Zero 3D $GITHUB_REF_NAME" \
+            --notes "APK Android instalável do protótipo 3D offline. Inclui checksum SHA-256 em SHA256SUMS.txt."
