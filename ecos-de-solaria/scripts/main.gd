@@ -185,7 +185,7 @@ func _add_female_npc(pos: Vector3) -> void:
 	var npc := StaticBody3D.new()
 	npc.position = pos
 	npc.set_meta("npc_name", "Dona Kaka")
-	npc.set_meta("npc_line", "Você é o nosso salvador? Kakakakak! É uma pegadinha, né?")
+	npc.set_meta("npc_line", "Você é o nosso salvador? Kakakkak! É uma peladinha, né? Cadê as câmeras?")
 	npc.set_meta("female_voice", true)
 	add_child(npc)
 	var cs := CollisionShape3D.new()
