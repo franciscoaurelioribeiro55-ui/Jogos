@@ -1,0 +1,84 @@
+extends CharacterBody3D
+class_name SolariaNPC
+
+var target: Node3D
+var hostile := false
+var speed := 1.8
+var health := 2
+var body_visual: Node3D
+var base_y := 0.0
+var phase := 0.0
+
+func setup(player: Node3D, is_hostile: bool) -> void:
+	target = player
+	hostile = is_hostile
+	_collision()
+	_build_visual()
+
+func _collision() -> void:
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.42
+	capsule.height = 1.9
+	shape.shape = capsule
+	shape.position.y = 1.05
+	add_child(shape)
+
+func _mat(color: Color, metallic := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.metallic = metallic
+	m.roughness = 0.72
+	return m
+
+func _part(mesh: Mesh, color: Color, pos: Vector3) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = _mat(color)
+	node.position = pos
+	body_visual.add_child(node)
+	return node
+
+func _build_visual() -> void:
+	body_visual = Node3D.new()
+	add_child(body_visual)
+	var torso := CapsuleMesh.new()
+	torso.radius = 0.42
+	torso.height = 1.15
+	_part(torso, Color("#824b4d") if hostile else Color("#b46a4d"), Vector3(0, 1.12, 0))
+	var head := SphereMesh.new()
+	head.radius = 0.38
+	head.height = 0.76
+	_part(head, Color("#c78e6f"), Vector3(0, 1.95, 0))
+	var arm := CapsuleMesh.new()
+	arm.radius = 0.11
+	arm.height = 0.8
+	_part(arm, Color("#6b3b3f") if hostile else Color("#9d5e49"), Vector3(-0.5, 1.1, 0))
+	_part(arm, Color("#6b3b3f") if hostile else Color("#9d5e49"), Vector3(0.5, 1.1, 0))
+	var eye := SphereMesh.new()
+	eye.radius = 0.055
+	eye.height = 0.11
+	_part(eye, Color("#ffdb73"), Vector3(-0.14, 1.98, -0.34))
+	_part(eye, Color("#ffdb73"), Vector3(0.14, 1.98, -0.34))
+	base_y = position.y
+
+func take_damage(amount: int) -> void:
+	health -= amount
+	body_visual.scale = Vector3(1.15, 0.8, 1.15)
+	var tween := create_tween()
+	tween.tween_property(body_visual, "scale", Vector3.ONE, 0.18)
+	if health <= 0:
+		queue_free()
+
+func _physics_process(delta: float) -> void:
+	phase += delta
+	if target != null and hostile and global_position.distance_to(target.global_position) < 20.0:
+		var direction := (target.global_position - global_position)
+		direction.y = 0
+		if direction.length() > 2.0:
+			velocity = direction.normalized() * speed
+			rotation.y = lerp_angle(rotation.y, atan2(-velocity.x, -velocity.z), delta * 5.0)
+		else:
+			velocity = Vector3.ZERO
+		move_and_slide()
+		body_visual.position.y = sin(phase * 10.0) * 0.05

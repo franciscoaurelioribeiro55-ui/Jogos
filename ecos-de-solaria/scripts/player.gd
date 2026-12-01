@@ -14,21 +14,37 @@ var sword: MeshInstance3D
 var camera: Camera3D
 var spring_arm: SpringArm3D
 var visual: Node3D
+var backpack: Node3D
 var sword_sound: AudioStreamPlayer
+var look_touch_id := -1
+var last_look_position := Vector2.ZERO
 
 func _ready() -> void:
 	_collision()
 	_build_visual()
 	_build_camera()
 	_build_audio()
+	set_physics_process(false)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed and event.position.x > 260.0:
+			look_touch_id = event.index
+			last_look_position = event.position
+		elif not event.pressed and event.index == look_touch_id:
+			look_touch_id = -1
+	elif event is InputEventScreenDrag and event.index == look_touch_id:
+		look(event.relative)
+	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		look(event.relative)
 
 func _collision() -> void:
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.38
-	capsule.height = 1.8
+	capsule.radius = 0.44
+	capsule.height = 1.95
 	shape.shape = capsule
-	shape.position.y = 1.0
+	shape.position.y = 1.08
 	add_child(shape)
 
 func _mat(color: Color, metallic := 0.0, roughness := 0.72) -> StandardMaterial3D:
@@ -38,51 +54,83 @@ func _mat(color: Color, metallic := 0.0, roughness := 0.72) -> StandardMaterial3
 	m.roughness = roughness
 	return m
 
-func _mesh(mesh: Mesh, color: Color, parent: Node3D, pos := Vector3.ZERO) -> MeshInstance3D:
+func _mesh(mesh: Mesh, color: Color, parent: Node3D, pos := Vector3.ZERO, metallic := 0.0) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
-	node.material_override = _mat(color)
+	node.material_override = _mat(color, metallic)
 	node.position = pos
 	parent.add_child(node)
 	return node
 
 func _build_visual() -> void:
 	visual = Node3D.new()
-	visual.name = "Aventureiro"
+	visual.name = "AventureiroRobusto"
 	add_child(visual)
-	var body := CapsuleMesh.new()
-	body.radius = 0.34
-	body.height = 1.05
-	_mesh(body, Color("#2b6f68"), visual, Vector3(0, 1.05, 0))
+	var torso := CapsuleMesh.new()
+	torso.radius = 0.43
+	torso.height = 1.15
+	_mesh(torso, Color("#2f8a67"), visual, Vector3(0, 1.1, 0))
+	var shoulder := BoxMesh.new()
+	shoulder.size = Vector3(1.02, 0.32, 0.55)
+	_mesh(shoulder, Color("#3b9a72"), visual, Vector3(0, 1.45, 0))
 	var head := SphereMesh.new()
-	head.radius = 0.34
-	head.height = 0.68
-	_mesh(head, Color("#d9a67c"), visual, Vector3(0, 1.82, 0))
-	var cloak := CylinderMesh.new()
-	cloak.top_radius = 0.33
-	cloak.bottom_radius = 0.55
-	cloak.height = 0.85
-	_mesh(cloak, Color("#cf8b3d"), visual, Vector3(0, 0.65, 0))
+	head.radius = 0.36
+	head.height = 0.72
+	_mesh(head, Color("#d9a67c"), visual, Vector3(0, 1.92, 0))
+	var leg := CapsuleMesh.new()
+	leg.radius = 0.13
+	leg.height = 0.82
+	_mesh(leg, Color("#354b60"), visual, Vector3(-0.22, 0.36, 0))
+	_mesh(leg, Color("#354b60"), visual, Vector3(0.22, 0.36, 0))
+	var arm := CapsuleMesh.new()
+	arm.radius = 0.13
+	arm.height = 0.82
+	_mesh(arm, Color("#2a775a"), visual, Vector3(-0.53, 1.08, 0))
+	_mesh(arm, Color("#2a775a"), visual, Vector3(0.53, 1.08, 0))
 	var eye := SphereMesh.new()
-	eye.radius = 0.045
-	eye.height = 0.09
-	_mesh(eye, Color("#102a35"), visual, Vector3(-0.12, 1.86, -0.3))
-	_mesh(eye, Color("#102a35"), visual, Vector3(0.12, 1.86, -0.3))
+	eye.radius = 0.05
+	eye.height = 0.1
+	_mesh(eye, Color("#102a35"), visual, Vector3(-0.13, 1.96, -0.32))
+	_mesh(eye, Color("#102a35"), visual, Vector3(0.13, 1.96, -0.32))
+	# Bolsa atrás, com alças e balanço independente do corpo.
+	backpack = Node3D.new()
+	backpack.name = "BolsaDeViagem"
+	backpack.position = Vector3(0, 1.05, 0.42)
+	visual.add_child(backpack)
+	var pack := BoxMesh.new()
+	pack.size = Vector3(0.62, 0.78, 0.28)
+	_mesh(pack, Color("#8a5a35"), backpack)
+	var strap := TorusMesh.new()
+	strap.inner_radius = 0.06
+	strap.outer_radius = 0.09
+	strap.rings = 8
+	strap.ring_segments = 10
+	_mesh(strap, Color("#d4a45e"), backpack, Vector3(-0.28, 0.05, -0.18))
+	_mesh(strap, Color("#d4a45e"), backpack, Vector3(0.28, 0.05, -0.18))
+	# Espada com guarda, cabo e lâmina metálica.
 	var blade := BoxMesh.new()
-	blade.size = Vector3(0.1, 1.35, 0.14)
-	sword = _mesh(blade, Color("#d9ecf2"), visual, Vector3(0.58, 1.08, -0.04))
+	blade.size = Vector3(0.12, 1.55, 0.18)
+	sword = _mesh(blade, Color("#e9f6ff"), visual, Vector3(0.62, 1.18, -0.06), 0.85)
 	sword.rotation_degrees = Vector3(0, 0, -35)
+	var guard := BoxMesh.new()
+	guard.size = Vector3(0.7, 0.1, 0.16)
+	_mesh(guard, Color("#d6a348"), visual, Vector3(0.62, 0.47, -0.06), 0.55)
+	var handle := CylinderMesh.new()
+	handle.top_radius = 0.08
+	handle.bottom_radius = 0.08
+	handle.height = 0.46
+	_mesh(handle, Color("#4b2b24"), visual, Vector3(0.62, 0.18, -0.06))
 
 func _build_camera() -> void:
 	spring_arm = SpringArm3D.new()
 	spring_arm.name = "SpringArm3D"
-	spring_arm.spring_length = 4.2
+	spring_arm.spring_length = 4.0
 	spring_arm.margin = 0.25
 	spring_arm.rotation = Vector3(pitch, yaw, 0)
 	add_child(spring_arm)
 	camera = Camera3D.new()
 	camera.name = "CameraOmbro"
-	camera.position = Vector3(0.85, 1.9, 0)
+	camera.position = Vector3(0.95, 1.85, 0)
 	camera.fov = 68.0
 	spring_arm.add_child(camera)
 	camera.current = true
@@ -137,10 +185,14 @@ func _physics_process(delta: float) -> void:
 		jump_pressed = false
 	if direction.length() > 0.05:
 		visual.rotation.y = lerp_angle(visual.rotation.y, atan2(-desired.x, -desired.z), delta * 8.0)
+		backpack.rotation.z = sin(Time.get_ticks_msec() * 0.012) * 0.08
+		backpack.position.y = 1.05 + sin(Time.get_ticks_msec() * 0.018) * 0.035
+	else:
+		backpack.rotation.z = lerp(backpack.rotation.z, 0.0, delta * 5.0)
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and attack_cooldown <= 0.0:
 		attack()
 	move_and_slide()
-	global_position.y = max(global_position.y, 0.65)
+	global_position.y = max(global_position.y, -5.0)
 
 func attack() -> void:
 	attack_cooldown = 0.48
@@ -153,7 +205,7 @@ func attack() -> void:
 	var hit := Area3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.2, 1.7, 2.2)
+	box.size = Vector3(2.4, 1.8, 2.4)
 	shape.shape = box
 	hit.add_child(shape)
 	hit.position = Vector3(0, 1.0, -1.0)

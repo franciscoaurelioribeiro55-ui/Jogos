@@ -1,31 +1,33 @@
 # Ecos de Solária
 
-Base de um jogo 3D de aventura em **Godot 4.7.2**, com estética de fantasia low-poly inspirada em aventuras clássicas. O protótipo é offline e foi desenhado para o renderer Mobile/GL Compatibility.
+Base de um jogo 3D de aventura em **Godot 4.7.2**, com fantasia low-poly, mapa procedural ampliado e foco no renderer Mobile/GL Compatibility.
 
-## O que já funciona
+## Recursos da versão atual
 
-- Mapa procedural com vila, ruínas, caminhos, árvores, luz direcional, sombras e brilho suave.
-- Personagem em terceira pessoa com câmera próxima nas costas, `SpringArm3D`, movimento acelerado, gravidade, colisão e pulo.
-- Animação visual de ataque de espada com som sintetizado localmente.
-- NPCs com diálogo na tela e dois personagens posicionados no mapa.
-- Cristal interativo: aproxime-se e toque em **TOCAR ALAÚDE** para ativá-lo.
-- Controles para Android: direcional na tela, pulo, espada e alaúde.
-- Sem login, multiplayer, pagamentos ou conexão obrigatória.
+- Tela inicial com história, objetivo e botão **COMEÇAR A AVENTURA**.
+- Narração em português brasileiro lendo o prólogo.
+- Mapa de superfície ampliado com vila, ruínas, caminhos, árvores, iluminação, sombras e brilho suave.
+- Fases subterrâneas com câmaras, cristais violeta, paredes e portal de entrada/saída.
+- Personagem masculino corpulento com camisa verde, pernas, braços, espada detalhada e bolsa traseira que balança durante a corrida.
+- Câmera próxima nas costas usando `SpringArm3D`.
+- Arraste na tela do Android para olhar para os lados e cima/baixo; botão direito do mouse também funciona no computador.
+- Movimento, gravidade, colisões, pulo e ataque de espada com animação e som.
+- Inimigos com corpo, animação de corrida e perseguição ao jogador.
+- Fala de perseguição em português brasileiro com tom desesperado: “Você tem que morrer aqui e agora!”.
+- NPCs amigáveis com diálogos, efeitos de voz e botão **TOCAR ALAÚDE**.
+- Controles touch: direcional, pulo, espada, alaúde e **DESCER / SUBIR**.
+- Projeto offline, sem login, multiplayer ou pagamentos.
 
 ## Executar no computador
 
-Abra a pasta no Godot 4.7.2 e execute `main.tscn`. Também é possível usar:
-
-```bash
-godot --path . --editor
-```
+Abra a pasta no Godot 4.7.2 e execute `main.tscn`. Teclado: WASD ou setas para mover, espaço para pular, botão esquerdo para atacar e botão direito + arraste para olhar.
 
 ## Exportar Android
 
-O preset **Android** já está em `export_presets.cfg`. A automação em `.github/workflows/ecos-solaria-android-release.yml` exporta o APK e publica o artefato na aba **Releases** quando uma tag `ecos-solaria-v*` é criada.
+O preset **Android** já está em `export_presets.cfg`. A automação em `.github/workflows/ecos-solaria-android-release.yml` exporta o APK debug instalável e publica o artefato na aba **Releases** quando uma tag `ecos-solaria-v*` é criada.
 
 ```bash
-godot --headless --path . --export-release Android builds/EcosDeSolaria.apk
+godot --headless --path . --export-debug Android builds/EcosDeSolaria.apk
 ```
 
-O pacote usa assinatura de depuração para testes. Para publicação na Google Play, troque por um keystore de distribuição guardado nos Secrets do GitHub.
+O APK de protótipo usa assinatura debug. Para publicação na Google Play, configure um keystore privado de distribuição nos Secrets do GitHub.

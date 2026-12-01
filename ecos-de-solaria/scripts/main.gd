@@ -6,18 +6,25 @@ var objective: Label
 var prompt: Label
 var crystal_active := false
 var touch_layer: CanvasLayer
+var intro_panel: Panel
 var world_time := 0.0
 var npc_nodes: Array[Node3D] = []
+var hostile_nodes: Array[Node3D] = []
 var voice_sound: AudioStreamPlayer
+var prologue_audio: AudioStreamPlayer
+var enemy_audio: AudioStreamPlayer
+var portal_surface: Area3D
+var portal_depth: Area3D
+var in_depth := false
+var intro_open := true
 
 func _ready() -> void:
 	_build_environment()
 	_build_world()
 	_build_player()
 	_build_ui()
-	voice_sound = AudioStreamPlayer.new()
-	voice_sound.stream = _tone(330.0, 0.08)
-	add_child(voice_sound)
+	_build_audio()
+	_build_hostiles()
 
 func _tone(freq: float, duration: float) -> AudioStreamWAV:
 	var rate := 22050
@@ -33,6 +40,17 @@ func _tone(freq: float, duration: float) -> AudioStreamWAV:
 	wav.stereo = false
 	wav.data = bytes
 	return wav
+
+func _build_audio() -> void:
+	voice_sound = AudioStreamPlayer.new()
+	voice_sound.stream = _tone(330.0, 0.08)
+	add_child(voice_sound)
+	prologue_audio = AudioStreamPlayer.new()
+	prologue_audio.stream = load("res://assets/audio/prologo.wav")
+	add_child(prologue_audio)
+	enemy_audio = AudioStreamPlayer.new()
+	enemy_audio.stream = load("res://assets/audio/npc_perseguicao.wav")
+	add_child(enemy_audio)
 
 func mat(color: Color, roughness := 0.8, emission := Color.BLACK) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -66,10 +84,10 @@ func _build_environment() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("#8ab7bf")
+	e.background_color = Color("#769da6")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("#b8e0d5")
-	e.ambient_light_energy = 0.8
+	e.ambient_light_energy = 0.78
 	e.glow_enabled = true
 	e.glow_intensity = 0.35
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -80,7 +98,7 @@ func _build_environment() -> void:
 	sun.light_color = Color("#ffe2ae")
 	sun.light_energy = 1.35
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 80.0
+	sun.directional_shadow_max_distance = 100.0
 	add_child(sun)
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(0, 7, 0)
@@ -90,28 +108,26 @@ func _build_environment() -> void:
 	add_child(fill)
 
 func _build_world() -> void:
-	box(Vector3(0, -0.3, 0), Vector3(54, 0.5, 54), Color("#426d55"))
-	box(Vector3(0, -0.02, 0), Vector3(42, 0.12, 42), Color("#a8a16f"), false)
-	# Vila
+	# Ilha ampliada, com uma plataforma de acesso e um setor subterrâneo.
+	box(Vector3(0, -0.3, 0), Vector3(76, 0.5, 76), Color("#426d55"))
+	box(Vector3(0, -0.02, 0), Vector3(62, 0.12, 62), Color("#a8a16f"), false)
 	for p in [Vector3(-8, 1.5, -7), Vector3(-2, 1.5, -9), Vector3(-7, 1.5, -1)]:
 		box(p, Vector3(4.2, 3.0, 3.6), Color("#d7b27b"))
 		box(p + Vector3(0, 2.3, 0), Vector3(4.8, 0.35, 4.2), Color("#7d463c"), false)
-	# Ruínas
-	for p in [Vector3(8, 1.8, 7), Vector3(12, 2.4, 4), Vector3(8, 1.2, 12), Vector3(14, 1.1, 11)]:
+	for p in [Vector3(8, 1.8, 7), Vector3(12, 2.4, 4), Vector3(8, 1.2, 12), Vector3(14, 1.1, 11), Vector3(19, 1.0, 4)]:
 		box(p, Vector3(2.0, 3.6, 1.0), Color("#8d9690"))
 		box(p + Vector3(1.2, 0.5, 0), Vector3(0.7, 1.0, 2.5), Color("#687d79"))
-	# Caminhos e plataforma central
-	box(Vector3(0, 0.08, -2), Vector3(3.2, 0.16, 35), Color("#c9b983"), false)
-	box(Vector3(-4, 0.13, -2), Vector3(20, 0.16, 2.7), Color("#c9b983"), false)
-	# árvores estilizadas
-	for p in [Vector3(-16, 1.9, 10), Vector3(-13, 1.9, 15), Vector3(-17, 1.9, -10), Vector3(17, 1.9, -10), Vector3(16, 1.9, 16), Vector3(3, 1.9, 16), Vector3(-20, 1.9, 0)]:
+	box(Vector3(0, 0.08, -2), Vector3(3.2, 0.16, 48), Color("#c9b983"), false)
+	box(Vector3(-4, 0.13, -2), Vector3(30, 0.16, 2.7), Color("#c9b983"), false)
+	for p in [Vector3(-23, 1.9, 10), Vector3(-20, 1.9, 17), Vector3(-24, 1.9, -10), Vector3(24, 1.9, -10), Vector3(24, 1.9, 20), Vector3(3, 1.9, 25), Vector3(-27, 1.9, 0), Vector3(22, 1.9, 12)]:
 		_tree(p)
 	_add_npc(Vector3(-4, 0.5, -4), "Mira, a guardiã", "O cristal dorme sob as ruínas. Toque o alaúde e desperte a luz.")
 	_add_npc(Vector3(10, 0.5, 8), "Téo, o cartógrafo", "A vila é segura, mas as pedras antigas ainda guardam ecos.")
 	_add_crystal(Vector3(9, 1.0, 9))
+	_build_underground()
 
 func _tree(pos: Vector3) -> void:
-	var trunk := box(pos + Vector3(0, 1.3, 0), Vector3(0.55, 2.6, 0.55), Color("#684b35"))
+	box(pos + Vector3(0, 1.3, 0), Vector3(0.55, 2.6, 0.55), Color("#684b35"))
 	var crown := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.55
@@ -143,6 +159,59 @@ func _add_npc(pos: Vector3, name_text: String, line: String) -> void:
 	body.position.y = 0.9
 	npc.add_child(body)
 	npc_nodes.append(npc)
+
+func _build_hostiles() -> void:
+	for pos in [Vector3(5, 0.5, 14), Vector3(17, -4.0, 9), Vector3(-12, -4.0, 7)]:
+		var enemy := SolariaNPC.new()
+		enemy.position = pos
+		add_child(enemy)
+		enemy.setup(player, true)
+		hostile_nodes.append(enemy)
+
+func _build_underground() -> void:
+	# Sala subterrânea ampla, acessada por dois portais visuais.
+	box(Vector3(0, -5.2, 10), Vector3(32, 0.4, 26), Color("#26363b"))
+	box(Vector3(0, -3.2, -3), Vector3(32, 4.0, 0.5), Color("#33494b"))
+	box(Vector3(-15, -3.2, 10), Vector3(0.5, 4.0, 26), Color("#33494b"))
+	box(Vector3(15, -3.2, 10), Vector3(0.5, 4.0, 26), Color("#33494b"))
+	box(Vector3(0, -3.2, 23), Vector3(32, 4.0, 0.5), Color("#33494b"))
+	for p in [Vector3(-8, -4.0, 7), Vector3(0, -4.0, 14), Vector3(8, -4.0, 9)]:
+		var crystal := MeshInstance3D.new()
+		var prism := PrismMesh.new()
+		prism.size = Vector3(1.0, 2.6, 1.0)
+		crystal.mesh = prism
+		crystal.material_override = mat(Color("#866bdb"), 0.2, Color("#6e4de0"))
+		crystal.position = p
+		add_child(crystal)
+		var light := OmniLight3D.new()
+		light.position = p
+		light.light_color = Color("#8f7dff")
+		light.light_energy = 2.2
+		light.omni_range = 8.0
+		add_child(light)
+	portal_surface = _portal(Vector3(20, 0.5, 18), false)
+	portal_depth = _portal(Vector3(0, -4.6, 20), true)
+
+func _portal(pos: Vector3, depth: bool) -> Area3D:
+	var portal := Area3D.new()
+	portal.position = pos
+	portal.set_meta("depth_portal", depth)
+	add_child(portal)
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 2.2
+	shape.shape = sphere
+	portal.add_child(shape)
+	var mesh := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 1.3
+	ring.outer_radius = 1.5
+	mesh.mesh = ring
+	mesh.material_override = mat(Color("#5de3d4"), 0.3, Color("#43cfc4"))
+	mesh.rotation_degrees.x = 90
+	mesh.position.y = 1.2
+	portal.add_child(mesh)
+	return portal
 
 func _add_crystal(pos: Vector3) -> void:
 	var crystal := Area3D.new()
@@ -206,7 +275,7 @@ func _build_ui() -> void:
 	dialogue = _label("", Vector2(300, 590), 22, Color("#fff1c2"))
 	dialogue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dialogue.size = Vector2(680, 70)
-	prompt = _label("Aproxime-se de alguém ou do cristal", Vector2(360, 94), 17, Color("#d5ebe4"))
+	prompt = _label("Arraste a tela para olhar ao redor", Vector2(360, 94), 17, Color("#d5ebe4"))
 	_button("◀", Vector2(30, 580), Vector2(64, 58), "left")
 	_button("▶", Vector2(166, 580), Vector2(64, 58), "right")
 	_button("▲", Vector2(98, 520), Vector2(64, 58), "forward")
@@ -221,8 +290,44 @@ func _build_ui() -> void:
 	lute.add_theme_font_size_override("font_size", 17)
 	lute.pressed.connect(_use_lute)
 	touch_layer.add_child(lute)
+	var portal_button := Button.new()
+	portal_button.text = "DESCER / SUBIR"
+	portal_button.position = Vector2(968, 146)
+	portal_button.size = Vector2(240, 44)
+	portal_button.add_theme_font_size_override("font_size", 16)
+	portal_button.pressed.connect(_use_portal)
+	touch_layer.add_child(portal_button)
+	_build_intro()
+
+func _build_intro() -> void:
+	intro_panel = Panel.new()
+	intro_panel.position = Vector2(235, 105)
+	intro_panel.size = Vector2(810, 455)
+	touch_layer.add_child(intro_panel)
+	var title := _label("ECOS DE SOLÁRIA", Vector2(0, 28), 40, Color("#f4d28c"))
+	title.reparent(intro_panel)
+	title.position = Vector2(120, 28)
+	var story := _label("HISTÓRIA\n\nO Sol de Solária foi selado nas profundezas. Explore a vila, atravesse as ruínas e desça às câmaras subterrâneas para despertar o cristal.\n\nOBJETIVO\nEncontrar o cristal, sobreviver aos perseguidores e devolver a luz ao reino.", Vector2(0, 0), 22, Color("#e4f1eb"))
+	story.reparent(intro_panel)
+	story.position = Vector2(70, 100)
+	story.size = Vector2(670, 230)
+	var start := Button.new()
+	start.text = "COMEÇAR A AVENTURA"
+	start.position = Vector2(260, 360)
+	start.size = Vector2(290, 58)
+	start.add_theme_font_size_override("font_size", 22)
+	start.pressed.connect(_start_game)
+	intro_panel.add_child(start)
+
+func _start_game() -> void:
+	intro_open = false
+	intro_panel.hide()
+	player.set_physics_process(true)
+	prologue_audio.play()
+	objective.text = "Encontre as ruínas e siga para o cristal"
 
 func _use_lute() -> void:
+	if intro_open: return
 	var nearest := _nearest_interactable()
 	if nearest == null:
 		dialogue.text = "O alaúde ecoa suavemente..."
@@ -237,15 +342,25 @@ func _use_lute() -> void:
 		crystal_active = true
 		objective.text = "O cristal despertou — a luz voltou a Solária!"
 		dialogue.text = "O cristal responde ao alaúde com uma nota dourada."
-		for child in nearest.get_children():
-			if child is OmniLight3D: child.light_energy = 7.0
+
+func _use_portal() -> void:
+	if intro_open: return
+	if not in_depth and player.global_position.distance_to(portal_surface.global_position) < 5.0:
+		player.global_position = Vector3(0, -4.0, 6)
+		in_depth = true
+		objective.text = "Fase subterrânea: encontre o eco violeta"
+	elif in_depth and player.global_position.distance_to(portal_depth.global_position) < 5.0:
+		player.global_position = Vector3(18, 0.8, 17)
+		in_depth = false
+		objective.text = "Você voltou à superfície"
 
 func _nearest_interactable() -> Node3D:
 	var best: Node3D = null
 	var distance := 4.5
 	for n in npc_nodes:
-		var d := player.global_position.distance_to(n.global_position)
-		if d < distance: distance = d; best = n
+		if is_instance_valid(n):
+			var d := player.global_position.distance_to(n.global_position)
+			if d < distance: distance = d; best = n
 	for n in get_children():
 		if n is Area3D and n.has_meta("crystal"):
 			var d := player.global_position.distance_to(n.global_position)
@@ -257,10 +372,18 @@ func _process(delta: float) -> void:
 	for n in get_children():
 		if n is MeshInstance3D and n.mesh is SphereMesh:
 			n.rotation.y = sin(world_time * 0.35 + n.position.x) * 0.035
+	if intro_open: return
+	for enemy in hostile_nodes:
+		if is_instance_valid(enemy) and enemy.global_position.distance_to(player.global_position) < 7.0 and not enemy_audio.playing:
+			enemy_audio.play()
 	var near := _nearest_interactable()
 	if near != null and near.has_meta("npc_name"):
 		prompt.text = "Toque em TOCAR ALAÚDE para falar com %s" % near.get_meta("npc_name")
 	elif near != null and near.has_meta("crystal"):
 		prompt.text = "Toque em TOCAR ALAÚDE para ativar o cristal"
+	elif in_depth and player.global_position.distance_to(portal_depth.global_position) < 5.0:
+		prompt.text = "Toque em DESCER / SUBIR para voltar"
+	elif not in_depth and player.global_position.distance_to(portal_surface.global_position) < 5.0:
+		prompt.text = "Toque em DESCER / SUBIR para entrar nas fases subterrâneas"
 	else:
-		prompt.text = "Explore a vila e procure as ruínas ao leste"
+		prompt.text = "Arraste a tela para olhar para os lados"
