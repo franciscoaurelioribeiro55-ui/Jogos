@@ -15,9 +15,12 @@ var camera: Camera3D
 var spring_arm: SpringArm3D
 var visual: Node3D
 var backpack: Node3D
+var head_node: Node3D
 var sword_sound: AudioStreamPlayer
 var look_touch_id := -1
 var last_look_position := Vector2.ZERO
+var power_cooldowns := [0.0, 0.0, 0.0]
+var speed_boost_timer := 0.0
 
 func _ready() -> void:
 	_collision()
@@ -73,10 +76,14 @@ func _build_visual() -> void:
 	var shoulder := BoxMesh.new()
 	shoulder.size = Vector3(1.02, 0.32, 0.55)
 	_mesh(shoulder, Color("#3b9a72"), visual, Vector3(0, 1.45, 0))
+	head_node = Node3D.new()
+	head_node.name = "CabecaAcompanhaCamera"
+	head_node.position = Vector3(0, 1.92, 0)
+	visual.add_child(head_node)
 	var head := SphereMesh.new()
 	head.radius = 0.36
 	head.height = 0.72
-	_mesh(head, Color("#d9a67c"), visual, Vector3(0, 1.92, 0))
+	_mesh(head, Color("#d9a67c"), head_node)
 	var leg := CapsuleMesh.new()
 	leg.radius = 0.13
 	leg.height = 0.82
@@ -160,6 +167,12 @@ func set_touch(action: String, pressed: bool) -> void:
 		input_state[action] = pressed
 	elif action == "jump" and pressed:
 		jump_pressed = true
+	elif action == "power1" and pressed:
+		use_power(1)
+	elif action == "power2" and pressed:
+		use_power(2)
+	elif action == "power3" and pressed:
+		use_power(3)
 
 func look(delta: Vector2) -> void:
 	yaw -= delta.x * 0.006
@@ -168,6 +181,8 @@ func look(delta: Vector2) -> void:
 
 func _physics_process(delta: float) -> void:
 	attack_cooldown = max(attack_cooldown - delta, 0.0)
+	for i in range(power_cooldowns.size()): power_cooldowns[i] = max(power_cooldowns[i] - delta, 0.0)
+	speed_boost_timer = max(speed_boost_timer - delta, 0.0)
 	var x := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 	var z := float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
 	if input_state.left: x -= 1.0
@@ -176,7 +191,8 @@ func _physics_process(delta: float) -> void:
 	if input_state.back: z += 1.0
 	var direction := Vector3(x, 0, z).limit_length(1.0)
 	var basis := Basis(Vector3.UP, yaw)
-	var desired := (basis * Vector3(direction.x, 0, direction.z)) * speed
+	var current_speed := speed * (1.8 if speed_boost_timer > 0.0 else 1.0)
+	var desired := (basis * Vector3(direction.x, 0, direction.z)) * current_speed
 	velocity.x = move_toward(velocity.x, desired.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, desired.z, acceleration * delta)
 	if not is_on_floor(): velocity.y -= gravity * delta
@@ -189,6 +205,13 @@ func _physics_process(delta: float) -> void:
 		backpack.position.y = 1.05 + sin(Time.get_ticks_msec() * 0.018) * 0.035
 	else:
 		backpack.rotation.z = lerp(backpack.rotation.z, 0.0, delta * 5.0)
+	# A cabeça acompanha suavemente o rumo da câmera, sem girar o tronco inteiro.
+	if head_node:
+		head_node.rotation.y = lerp_angle(head_node.rotation.y, clamp(yaw - visual.rotation.y, -0.9, 0.9), delta * 7.0)
+		head_node.rotation.x = lerp(head_node.rotation.x, clamp(pitch * 0.65, -0.5, 0.35), delta * 7.0)
+	if Input.is_key_pressed(KEY_1): use_power(1)
+	if Input.is_key_pressed(KEY_2): use_power(2)
+	if Input.is_key_pressed(KEY_3): use_power(3)
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and attack_cooldown <= 0.0:
 		attack()
 	move_and_slide()
@@ -214,4 +237,31 @@ func attack() -> void:
 	for body in hit.get_overlapping_bodies():
 		if body.has_method("take_damage"):
 			body.take_damage(1)
+	for area in hit.get_overlapping_areas():
+		if area.has_method("take_damage"):
+			area.take_damage(1)
 	hit.queue_free()
+
+func use_power(which: int) -> void:
+	if which < 1 or which > 3 or power_cooldowns[which - 1] > 0.0: return
+	power_cooldowns[which - 1] = [2.5, 8.0, 12.0][which - 1]
+	if which == 1:
+		# Dash cortador: avanço rápido acompanhado do golpe da espada.
+		velocity += -visual.global_transform.basis.z * 13.0
+		attack()
+		sword.modulate = Color("#fff1a8")
+		create_tween().tween_property(sword, "modulate", Color.WHITE, 0.35)
+	elif which == 2:
+		# Velocidade muito grande por quatro segundos.
+		speed_boost_timer = 4.0
+		dialogue_feedback("Velocidade solar ativada por 4 segundos!")
+	else:
+		# Névoa: o mundo principal atordoa as criaturas e reproduz a voz debochada.
+		if get_parent().has_method("activate_mist"):
+			get_parent().activate_mist()
+
+func dialogue_feedback(text: String) -> void:
+	var world := get_parent()
+	if world.has_method("_update_status"):
+		var label := world.get("dialogue") as Label
+		if label: label.text = text

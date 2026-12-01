@@ -6,6 +6,7 @@ Base de um jogo 3D de aventura em **Godot 4.7.2**, com fantasia low-poly, mapa p
 
 - Tela inicial com história, objetivo e botão **COMEÇAR A AVENTURA**.
 - Narração em português brasileiro lendo o prólogo.
+- Música instrumental de fundo com flauta, integrada ao APK e reproduzida em loop offline.
 - Mapa médio dividido em três áreas ligadas: Vila de Solária, Ruínas Antigas e Subterrâneo.
 - Vila de Solária como início, com placas de sinais; Ruínas Antigas com criaturas das sombras; Subterrâneo com o Cristal do Sol no final.
 - Personagem masculino corpulento com camisa verde, pernas, braços, espada detalhada e bolsa traseira que balança durante a corrida.
@@ -14,13 +15,16 @@ Base de um jogo 3D de aventura em **Godot 4.7.2**, com fantasia low-poly, mapa p
 - Movimento, gravidade, colisões, pulo e ataque de espada com animação e som.
 - Inimigos com corpo, animação de corrida e perseguição ao jogador.
 - As criaturas das sombras perseguem em silêncio; apenas a narração da história do prólogo é reproduzida.
-- NPCs amigáveis com diálogos, efeitos de voz e botão **TOCAR ALAÚDE**.
-- Controles touch: direcional, pulo, espada, alaúde e **DESCER / SUBIR**.
+- Vila de Solária sem inimigos, com NPC feminina em frente a uma casa, pose de mão na cintura, interação e fala com voz feminina de zoação.
+- Cinco baús espalhados pelo mapa: ataque-os com a espada para receber 100 de ouro e aumentar a evolução.
+- Três poderes iniciais da espada: **DASH** cortador, **RÁPIDO** por 4 segundos e **NÉVOA**, que deixa as criaturas perdidas por 4 segundos e reproduz uma voz masculina sussurrada.
+- O portal subterrâneo fica bloqueado até a abertura de três baús; a evolução é mostrada no HUD junto com o ouro.
+- Controles touch: direcional, pulo, espada, **INTERAGIR**, **DASH**, **RÁPIDO**, **NÉVOA** e **DESCER / SUBIR**.
 - Projeto offline, sem login, multiplayer ou pagamentos.
 
 ## Executar no computador
 
-Abra a pasta no Godot 4.7.2 e execute `main.tscn`. Teclado: WASD ou setas para mover, espaço para pular, botão esquerdo para atacar e botão direito + arraste para olhar.
+Abra a pasta no Godot 4.7.2 e execute `main.tscn`. Teclado: WASD ou setas para mover, espaço para pular, botão esquerdo para atacar, teclas 1/2/3 para os poderes e botão direito + arraste para olhar.
 
 ## Exportar Android
 

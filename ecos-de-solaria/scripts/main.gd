@@ -12,10 +12,17 @@ var npc_nodes: Array[Node3D] = []
 var hostile_nodes: Array[Node3D] = []
 var voice_sound: AudioStreamPlayer
 var prologue_audio: AudioStreamPlayer
+var background_music: AudioStreamPlayer
+var npc_female_voice: AudioStreamPlayer
+var mist_voice: AudioStreamPlayer
 var portal_surface: Area3D
 var portal_depth: Area3D
 var in_depth := false
 var intro_open := true
+var gold := 0
+var evolution := 0
+var chests_opened := 0
+var portal_requirement := 3
 
 func _ready() -> void:
 	_build_environment()
@@ -24,6 +31,7 @@ func _ready() -> void:
 	_build_ui()
 	_build_audio()
 	_build_hostiles()
+	_build_chests()
 
 func _tone(freq: float, duration: float) -> AudioStreamWAV:
 	var rate := 22050
@@ -47,6 +55,18 @@ func _build_audio() -> void:
 	prologue_audio = AudioStreamPlayer.new()
 	prologue_audio.stream = load("res://assets/audio/prologo.wav")
 	add_child(prologue_audio)
+	background_music = AudioStreamPlayer.new()
+	background_music.stream = load("res://assets/audio/solaria_flauta.mp3")
+	background_music.autoplay = true
+	background_music.volume_db = -12.0
+	background_music.finished.connect(func(): background_music.play())
+	add_child(background_music)
+	npc_female_voice = AudioStreamPlayer.new()
+	npc_female_voice.stream = load("res://assets/audio/npc_mulher_vila.wav")
+	add_child(npc_female_voice)
+	mist_voice = AudioStreamPlayer.new()
+	mist_voice.stream = load("res://assets/audio/poder_nevoa_voz.wav")
+	add_child(mist_voice)
 
 func mat(color: Color, roughness := 0.8, emission := Color.BLACK) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -119,6 +139,9 @@ func _build_world() -> void:
 		_tree(p)
 	_add_npc(Vector3(-4, 0.5, -4), "Mira, a guardiã", "O cristal dorme sob as ruínas. Toque o alaúde e desperte a luz.")
 	_add_npc(Vector3(10, 0.5, 8), "Téo, o cartógrafo", "A vila é segura, mas as pedras antigas ainda guardam ecos.")
+	_add_female_npc(Vector3(-10, 0.5, -8))
+	for chest_pos in [Vector3(-15, 0.35, -5), Vector3(7, 0.35, -8), Vector3(15, 0.35, 15), Vector3(-9, -4.35, 14), Vector3(9, -4.35, 17)]:
+		_add_chest(chest_pos)
 	_add_sign("VILA DE SOLÁRIA\nInício", Vector3(0, 1.1, -14), Color("#f4d28c"))
 	_add_sign("RUÍNAS ANTIGAS\nCriaturas das sombras", Vector3(0, 1.1, 3), Color("#c9d8d2"))
 	_add_sign("SUBTERRÂNEO\nCristal do Sol", Vector3(0, -3.0, 15), Color("#8ff5ea"))
@@ -157,6 +180,60 @@ func _add_npc(pos: Vector3, name_text: String, line: String) -> void:
 	body.position.y = 0.9
 	npc.add_child(body)
 	npc_nodes.append(npc)
+
+func _add_female_npc(pos: Vector3) -> void:
+	var npc := StaticBody3D.new()
+	npc.position = pos
+	npc.set_meta("npc_name", "Dona Kaka")
+	npc.set_meta("npc_line", "Você é o nosso salvador? Kakakakak! É uma pegadinha, né?")
+	npc.set_meta("female_voice", true)
+	add_child(npc)
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.34
+	cap.height = 1.7
+	cs.shape = cap
+	cs.position.y = 0.85
+	npc.add_child(cs)
+	var body := MeshInstance3D.new()
+	var dress := CapsuleMesh.new()
+	dress.radius = 0.4
+	dress.height = 1.35
+	body.mesh = dress
+	body.material_override = mat(Color("#b75b85"))
+	body.position.y = 0.85
+	npc.add_child(body)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.32
+	head_mesh.height = 0.64
+	head.mesh = head_mesh
+	head.material_override = mat(Color("#d9a67c"))
+	head.position.y = 1.85
+	npc.add_child(head)
+	# Braços dobrados, formando a pose de mão na cintura.
+	for side in [-1.0, 1.0]:
+		var arm := MeshInstance3D.new()
+		var arm_mesh := CapsuleMesh.new()
+		arm_mesh.radius = 0.1
+		arm_mesh.height = 0.55
+		arm.mesh = arm_mesh
+		arm.material_override = mat(Color("#d9a67c"))
+		arm.position = Vector3(0.34 * side, 1.05, -0.08)
+		arm.rotation_degrees = Vector3(0, 0, -55.0 * side)
+		npc.add_child(arm)
+	npc_nodes.append(npc)
+
+func _add_chest(pos: Vector3) -> void:
+	var chest := TreasureChest.new()
+	chest.position = pos
+	chest.set_meta("chest", true)
+	add_child(chest)
+	chest.setup(self)
+
+func _build_chests() -> void:
+	# Os baús são criados durante a construção do mapa; esta função mantém o ponto de extensão.
+	pass
 
 func _build_hostiles() -> void:
 	for pos in [Vector3(5, 0.5, 14), Vector3(17, -4.0, 9), Vector3(-12, -4.0, 7)]:
@@ -207,6 +284,7 @@ func _portal(pos: Vector3, depth: bool) -> Area3D:
 	var portal := Area3D.new()
 	portal.position = pos
 	portal.set_meta("depth_portal", depth)
+	portal.set_meta("locked", depth)
 	add_child(portal)
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
@@ -283,6 +361,8 @@ func _build_ui() -> void:
 	touch_layer.add_child(top)
 	_label("ECOS DE SOLÁRIA", Vector2(28, 14), 27, Color("#f4d28c"))
 	objective = _label("Explore a vila e encontre as ruínas", Vector2(34, 48), 15, Color("#d5ebe4"))
+	var status := _label("OURO: 0   EVOLUÇÃO: 0/%d" % portal_requirement, Vector2(850, 18), 17, Color("#ffe49a"))
+	status.name = "Status"
 	dialogue = _label("", Vector2(300, 590), 22, Color("#fff1c2"))
 	dialogue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dialogue.size = Vector2(680, 70)
@@ -294,8 +374,11 @@ func _build_ui() -> void:
 	_button("PULAR", Vector2(1010, 535), Vector2(110, 52), "jump")
 	var attack_button := _button("ESPADA", Vector2(1140, 600), Vector2(118, 58), "attack")
 	attack_button.pressed.connect(func(): player.attack())
+	_button("DASH", Vector2(860, 535), Vector2(105, 52), "power1")
+	_button("RÁPIDO", Vector2(860, 598), Vector2(105, 52), "power2")
+	_button("NÉVOA", Vector2(860, 661), Vector2(105, 52), "power3")
 	var lute := Button.new()
-	lute.text = "TOCAR ALAÚDE"
+	lute.text = "INTERAGIR"
 	lute.position = Vector2(968, 92)
 	lute.size = Vector2(240, 48)
 	lute.add_theme_font_size_override("font_size", 17)
@@ -344,8 +427,11 @@ func _use_lute() -> void:
 		dialogue.text = "O alaúde ecoa suavemente..."
 		return
 	if nearest.has_meta("npc_name"):
-		voice_sound.pitch_scale = 0.9 + fmod(float(nearest.get_instance_id()), 5.0) * 0.05
-		voice_sound.play()
+		if nearest.has_meta("female_voice"):
+			npc_female_voice.play()
+		else:
+			voice_sound.pitch_scale = 0.9 + fmod(float(nearest.get_instance_id()), 5.0) * 0.05
+			voice_sound.play()
 		dialogue.text = "%s: %s" % [nearest.get_meta("npc_name"), nearest.get_meta("npc_line")]
 	elif nearest.has_meta("crystal"):
 		voice_sound.pitch_scale = 1.35
@@ -357,6 +443,9 @@ func _use_lute() -> void:
 func _use_portal() -> void:
 	if intro_open: return
 	if not in_depth and player.global_position.distance_to(portal_surface.global_position) < 5.0:
+		if evolution < portal_requirement:
+			dialogue.text = "O portal está selado. Abra %d baús para evoluir." % portal_requirement
+			return
 		player.global_position = Vector3(0, -4.0, 6)
 		in_depth = true
 		objective.text = "Fase subterrânea: encontre o eco violeta"
@@ -370,11 +459,15 @@ func _nearest_interactable() -> Node3D:
 	var distance := 4.5
 	for n in npc_nodes:
 		if is_instance_valid(n):
-			var d := player.global_position.distance_to(n.global_position)
+			var d: float = player.global_position.distance_to(n.global_position)
+			if d < distance: distance = d; best = n
+	for n in get_children():
+		if n is Area3D and n.has_meta("chest") and not bool(n.get("opened")):
+			var d: float = player.global_position.distance_to(n.global_position)
 			if d < distance: distance = d; best = n
 	for n in get_children():
 		if n is Area3D and n.has_meta("crystal"):
-			var d := player.global_position.distance_to(n.global_position)
+			var d: float = player.global_position.distance_to(n.global_position)
 			if d < distance: best = n
 	return best
 
@@ -383,15 +476,40 @@ func _process(delta: float) -> void:
 	for n in get_children():
 		if n is MeshInstance3D and n.mesh is SphereMesh:
 			n.rotation.y = sin(world_time * 0.35 + n.position.x) * 0.035
-	if intro_open: return
+	if intro_open:
+		return
 	var near := _nearest_interactable()
+	_update_status()
 	if near != null and near.has_meta("npc_name"):
-		prompt.text = "Toque em TOCAR ALAÚDE para falar com %s" % near.get_meta("npc_name")
+		prompt.text = "Toque em INTERAGIR para falar com %s" % near.get_meta("npc_name")
+	elif near != null and near.has_meta("chest"):
+		prompt.text = "Ataque o baú com ESPADA para ganhar ouro"
 	elif near != null and near.has_meta("crystal"):
-		prompt.text = "Toque em TOCAR ALAÚDE para ativar o cristal"
+		prompt.text = "Toque em INTERAGIR para ativar o cristal"
 	elif in_depth and player.global_position.distance_to(portal_depth.global_position) < 5.0:
 		prompt.text = "Toque em DESCER / SUBIR para voltar"
 	elif not in_depth and player.global_position.distance_to(portal_surface.global_position) < 5.0:
-		prompt.text = "Toque em DESCER / SUBIR para entrar nas fases subterrâneas"
+		prompt.text = "Portal bloqueado: abra %d baús para evoluir" % portal_requirement
 	else:
 		prompt.text = "Arraste a tela para olhar para os lados"
+
+func _update_status() -> void:
+	var status := touch_layer.get_node_or_null("Status") as Label
+	if status:
+		status.text = "OURO: %d   EVOLUÇÃO: %d/%d" % [gold, evolution, portal_requirement]
+
+func collect_treasure(_pos: Vector3) -> void:
+	gold += 100
+	chests_opened += 1
+	evolution = min(chests_opened, portal_requirement)
+	dialogue.text = "Baú aberto! Você ganhou 100 de ouro. Evolução %d/%d." % [evolution, portal_requirement]
+	_update_status()
+	if evolution >= portal_requirement:
+		objective.text = "O portal foi desbloqueado — desça ao subterrâneo"
+
+func activate_mist() -> void:
+	mist_voice.play()
+	dialogue.text = "A névoa cobre as ruínas; as criaturas ficam perdidas!"
+	for enemy in hostile_nodes:
+		if is_instance_valid(enemy) and enemy.has_method("set_stunned"):
+			enemy.set_stunned(4.0)

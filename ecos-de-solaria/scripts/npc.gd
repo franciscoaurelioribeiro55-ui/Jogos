@@ -8,6 +8,7 @@ var health := 2
 var body_visual: Node3D
 var base_y := 0.0
 var phase := 0.0
+var stunned_timer := 0.0
 
 func setup(player: Node3D, is_hostile: bool) -> void:
 	target = player
@@ -70,8 +71,17 @@ func take_damage(amount: int) -> void:
 	if health <= 0:
 		queue_free()
 
+func set_stunned(duration: float) -> void:
+	stunned_timer = max(stunned_timer, duration)
+	body_visual.modulate = Color("#9b8fd6")
+	create_tween().tween_property(body_visual, "modulate", Color.WHITE, duration)
+
 func _physics_process(delta: float) -> void:
 	phase += delta
+	stunned_timer = max(stunned_timer - delta, 0.0)
+	if stunned_timer > 0.0:
+		velocity = Vector3.ZERO
+		return
 	if target != null and hostile and global_position.distance_to(target.global_position) < 20.0:
 		var direction := (target.global_position - global_position)
 		direction.y = 0
