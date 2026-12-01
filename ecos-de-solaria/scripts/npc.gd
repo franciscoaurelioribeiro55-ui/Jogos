@@ -45,7 +45,7 @@ func _build_visual() -> void:
 	var torso := CapsuleMesh.new()
 	torso.radius = 0.42
 	torso.height = 1.15
-	_part(torso, Color("#824b4d") if hostile else Color("#b46a4d"), Vector3(0, 1.12, 0))
+	_part(torso, Color("#252b3b") if hostile else Color("#b46a4d"), Vector3(0, 1.12, 0))
 	var head := SphereMesh.new()
 	head.radius = 0.38
 	head.height = 0.76
@@ -53,8 +53,8 @@ func _build_visual() -> void:
 	var arm := CapsuleMesh.new()
 	arm.radius = 0.11
 	arm.height = 0.8
-	_part(arm, Color("#6b3b3f") if hostile else Color("#9d5e49"), Vector3(-0.5, 1.1, 0))
-	_part(arm, Color("#6b3b3f") if hostile else Color("#9d5e49"), Vector3(0.5, 1.1, 0))
+	_part(arm, Color("#30354d") if hostile else Color("#9d5e49"), Vector3(-0.5, 1.1, 0))
+	_part(arm, Color("#30354d") if hostile else Color("#9d5e49"), Vector3(0.5, 1.1, 0))
 	var eye := SphereMesh.new()
 	eye.radius = 0.055
 	eye.height = 0.11

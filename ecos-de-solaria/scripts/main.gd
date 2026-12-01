@@ -12,7 +12,6 @@ var npc_nodes: Array[Node3D] = []
 var hostile_nodes: Array[Node3D] = []
 var voice_sound: AudioStreamPlayer
 var prologue_audio: AudioStreamPlayer
-var enemy_audio: AudioStreamPlayer
 var portal_surface: Area3D
 var portal_depth: Area3D
 var in_depth := false
@@ -48,9 +47,6 @@ func _build_audio() -> void:
 	prologue_audio = AudioStreamPlayer.new()
 	prologue_audio.stream = load("res://assets/audio/prologo.wav")
 	add_child(prologue_audio)
-	enemy_audio = AudioStreamPlayer.new()
-	enemy_audio.stream = load("res://assets/audio/npc_perseguicao.wav")
-	add_child(enemy_audio)
 
 func mat(color: Color, roughness := 0.8, emission := Color.BLACK) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -123,7 +119,9 @@ func _build_world() -> void:
 		_tree(p)
 	_add_npc(Vector3(-4, 0.5, -4), "Mira, a guardiã", "O cristal dorme sob as ruínas. Toque o alaúde e desperte a luz.")
 	_add_npc(Vector3(10, 0.5, 8), "Téo, o cartógrafo", "A vila é segura, mas as pedras antigas ainda guardam ecos.")
-	_add_crystal(Vector3(9, 1.0, 9))
+	_add_sign("VILA DE SOLÁRIA\nInício", Vector3(0, 1.1, -14), Color("#f4d28c"))
+	_add_sign("RUÍNAS ANTIGAS\nCriaturas das sombras", Vector3(0, 1.1, 3), Color("#c9d8d2"))
+	_add_sign("SUBTERRÂNEO\nCristal do Sol", Vector3(0, -3.0, 15), Color("#8ff5ea"))
 	_build_underground()
 
 func _tree(pos: Vector3) -> void:
@@ -191,6 +189,19 @@ func _build_underground() -> void:
 		add_child(light)
 	portal_surface = _portal(Vector3(20, 0.5, 18), false)
 	portal_depth = _portal(Vector3(0, -4.6, 20), true)
+	_add_crystal(Vector3(0, -3.7, 18))
+
+func _add_sign(text: String, pos: Vector3, color: Color) -> void:
+	box(pos + Vector3(0, -0.8, 0), Vector3(0.16, 1.6, 0.16), Color("#66432f"))
+	var board := Label3D.new()
+	board.text = text
+	board.position = pos
+	board.font_size = 32
+	board.modulate = color
+	board.outline_size = 8
+	board.outline_modulate = Color("#17252a")
+	board.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(board)
 
 func _portal(pos: Vector3, depth: bool) -> Area3D:
 	var portal := Area3D.new()
@@ -373,9 +384,6 @@ func _process(delta: float) -> void:
 		if n is MeshInstance3D and n.mesh is SphereMesh:
 			n.rotation.y = sin(world_time * 0.35 + n.position.x) * 0.035
 	if intro_open: return
-	for enemy in hostile_nodes:
-		if is_instance_valid(enemy) and enemy.global_position.distance_to(player.global_position) < 7.0 and not enemy_audio.playing:
-			enemy_audio.play()
 	var near := _nearest_interactable()
 	if near != null and near.has_meta("npc_name"):
 		prompt.text = "Toque em TOCAR ALAÚDE para falar com %s" % near.get_meta("npc_name")

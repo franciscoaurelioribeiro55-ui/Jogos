@@ -6,14 +6,14 @@ Base de um jogo 3D de aventura em **Godot 4.7.2**, com fantasia low-poly, mapa p
 
 - Tela inicial com história, objetivo e botão **COMEÇAR A AVENTURA**.
 - Narração em português brasileiro lendo o prólogo.
-- Mapa de superfície ampliado com vila, ruínas, caminhos, árvores, iluminação, sombras e brilho suave.
-- Fases subterrâneas com câmaras, cristais violeta, paredes e portal de entrada/saída.
+- Mapa médio dividido em três áreas ligadas: Vila de Solária, Ruínas Antigas e Subterrâneo.
+- Vila de Solária como início, com placas de sinais; Ruínas Antigas com criaturas das sombras; Subterrâneo com o Cristal do Sol no final.
 - Personagem masculino corpulento com camisa verde, pernas, braços, espada detalhada e bolsa traseira que balança durante a corrida.
 - Câmera próxima nas costas usando `SpringArm3D`.
 - Arraste na tela do Android para olhar para os lados e cima/baixo; botão direito do mouse também funciona no computador.
 - Movimento, gravidade, colisões, pulo e ataque de espada com animação e som.
 - Inimigos com corpo, animação de corrida e perseguição ao jogador.
-- Fala de perseguição em português brasileiro com tom desesperado: “Você tem que morrer aqui e agora!”.
+- As criaturas das sombras perseguem em silêncio; apenas a narração da história do prólogo é reproduzida.
 - NPCs amigáveis com diálogos, efeitos de voz e botão **TOCAR ALAÚDE**.
 - Controles touch: direcional, pulo, espada, alaúde e **DESCER / SUBIR**.
 - Projeto offline, sem login, multiplayer ou pagamentos.
