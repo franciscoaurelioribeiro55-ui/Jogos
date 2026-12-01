@@ -8,12 +8,31 @@ var crystal_active := false
 var touch_layer: CanvasLayer
 var world_time := 0.0
 var npc_nodes: Array[Node3D] = []
+var voice_sound: AudioStreamPlayer
 
 func _ready() -> void:
 	_build_environment()
 	_build_world()
 	_build_player()
 	_build_ui()
+	voice_sound = AudioStreamPlayer.new()
+	voice_sound.stream = _tone(330.0, 0.08)
+	add_child(voice_sound)
+
+func _tone(freq: float, duration: float) -> AudioStreamWAV:
+	var rate := 22050
+	var bytes := PackedByteArray()
+	for i in range(int(rate * duration)):
+		var envelope := 1.0 - float(i) / float(rate * duration)
+		var value := int(sin(TAU * freq * float(i) / rate) * envelope * 8500.0)
+		bytes.append(value & 255)
+		bytes.append((value >> 8) & 255)
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = bytes
+	return wav
 
 func mat(color: Color, roughness := 0.8, emission := Color.BLACK) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -209,8 +228,12 @@ func _use_lute() -> void:
 		dialogue.text = "O alaúde ecoa suavemente..."
 		return
 	if nearest.has_meta("npc_name"):
+		voice_sound.pitch_scale = 0.9 + fmod(float(nearest.get_instance_id()), 5.0) * 0.05
+		voice_sound.play()
 		dialogue.text = "%s: %s" % [nearest.get_meta("npc_name"), nearest.get_meta("npc_line")]
 	elif nearest.has_meta("crystal"):
+		voice_sound.pitch_scale = 1.35
+		voice_sound.play()
 		crystal_active = true
 		objective.text = "O cristal despertou — a luz voltou a Solária!"
 		dialogue.text = "O cristal responde ao alaúde com uma nota dourada."
