@@ -10,9 +10,11 @@ Base de um jogo 3D de aventura em **Godot 4.7.2**, com fantasia low-poly, mapa p
 - Mapa médio dividido em três áreas ligadas: Vila de Solária, Ruínas Antigas e Subterrâneo.
 - Vila de Solária como início, com placas de sinais; Ruínas Antigas com criaturas das sombras; Subterrâneo com o Cristal do Sol no final.
 - Personagem masculino corpulento com camisa verde, pernas, braços, espada detalhada e bolsa traseira que balança durante a corrida.
-- Câmera próxima nas costas usando `SpringArm3D`.
-- Arraste na tela do Android para olhar para os lados e cima/baixo; botão direito do mouse também funciona no computador.
+- Câmera 3D over-the-shoulder muito próxima, levemente deslocada para o lado e inclinada para baixo, usando `SpringArm3D`.
+- Analógico virtual circular no lado esquerdo do Android; ataque, interação, pulo e poderes ficam no lado direito.
+- Arraste a região direita da tela para olhar para os lados e cima/baixo; botão direito do mouse também funciona no computador.
 - Movimento, gravidade, colisões, pulo e ataque de espada com animação e som.
+- Animações procedurais de respiração/idle, balanço de braços e corpo durante a corrida, passos alternados dos pés e estocada para a frente durante o ataque.
 - Inimigos com corpo, animação de corrida e perseguição ao jogador.
 - As criaturas das sombras perseguem em silêncio; apenas a narração da história do prólogo é reproduzida.
 - Vila de Solária sem inimigos, com NPC feminina em frente a uma casa, pose de mão na cintura, interação e fala com voz feminina de zoação.
@@ -21,7 +23,7 @@ Base de um jogo 3D de aventura em **Godot 4.7.2**, com fantasia low-poly, mapa p
 - O poder **RÁPIDO** aumenta a velocidade por 6 minutos; **NÉVOA** cria uma neblina ambiental forte por 6 segundos, permitindo enxergar apenas objetos próximos.
 - Cada golpe da espada causa 10 de dano; criaturas têm 20 de vida e causam 30 de dano; o jogador começa com 700 de vida.
 - O portal subterrâneo fica bloqueado até a abertura de três baús; a evolução é mostrada no HUD junto com o ouro.
-- Controles touch: direcional, pulo, espada, **INTERAGIR**, **DASH**, **RÁPIDO**, **NÉVOA** e **DESCER / SUBIR**.
+- Controles touch: analógico virtual, **PULAR**, **ESPADA**, **INTERAGIR**, **DASH**, **RÁPIDO**, **NÉVOA** e **DESCER / SUBIR**.
 - Projeto offline, sem login, multiplayer ou pagamentos.
 
 ## Executar no computador

@@ -371,13 +371,16 @@ func _build_ui() -> void:
 	dialogue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dialogue.size = Vector2(680, 70)
 	prompt = _label("Arraste a tela para olhar ao redor", Vector2(360, 94), 17, Color("#d5ebe4"))
-	_button("◀", Vector2(30, 580), Vector2(64, 58), "left")
-	_button("▶", Vector2(166, 580), Vector2(64, 58), "right")
-	_button("▲", Vector2(98, 520), Vector2(64, 58), "forward")
-	_button("▼", Vector2(98, 646), Vector2(64, 58), "back")
-	_button("PULAR", Vector2(1010, 535), Vector2(110, 52), "jump")
+	var joystick := SolariaVirtualJoystick.new()
+	joystick.name = "AnalógicoVirtual"
+	joystick.position = Vector2(24, 520)
+	joystick.size = Vector2(190, 190)
+	joystick.value_changed.connect(player.set_virtual_move)
+	touch_layer.add_child(joystick)
+	var jump_button := _button("PULAR", Vector2(1010, 535), Vector2(110, 52), "jump")
+	jump_button.tooltip_text = "Pular"
 	var attack_button := _button("ESPADA", Vector2(1140, 600), Vector2(118, 58), "attack")
-	attack_button.pressed.connect(func(): player.attack())
+	attack_button.tooltip_text = "Atacar"
 	_button("DASH", Vector2(860, 535), Vector2(105, 52), "power1")
 	_button("RÁPIDO", Vector2(860, 598), Vector2(105, 52), "power2")
 	_button("NÉVOA", Vector2(860, 661), Vector2(105, 52), "power3")

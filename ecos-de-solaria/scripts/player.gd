@@ -19,12 +19,20 @@ var head_node: Node3D
 var sword_sound: AudioStreamPlayer
 var look_touch_id := -1
 var last_look_position := Vector2.ZERO
+var virtual_move := Vector2.ZERO
 var power_cooldowns := [0.0, 0.0, 0.0]
 var speed_boost_timer := 0.0
 var max_health := 700
 var health := 700
 var sword_ready_position := Vector3(0.62, 1.18, -0.06)
 var sword_sheathed_position := Vector3(0.62, 0.64, 0.28)
+var left_arm: Node3D
+var right_arm: Node3D
+var left_leg: Node3D
+var right_leg: Node3D
+var torso_node: Node3D
+var animation_time := 0.0
+var attack_anim_timer := 0.0
 
 func _ready() -> void:
 	_collision()
@@ -76,7 +84,7 @@ func _build_visual() -> void:
 	var torso := CapsuleMesh.new()
 	torso.radius = 0.43
 	torso.height = 1.15
-	_mesh(torso, Color("#2f8a67"), visual, Vector3(0, 1.1, 0))
+	torso_node = _mesh(torso, Color("#2f8a67"), visual, Vector3(0, 1.1, 0))
 	var shoulder := BoxMesh.new()
 	shoulder.size = Vector3(1.02, 0.32, 0.55)
 	_mesh(shoulder, Color("#3b9a72"), visual, Vector3(0, 1.45, 0))
@@ -91,13 +99,13 @@ func _build_visual() -> void:
 	var leg := CapsuleMesh.new()
 	leg.radius = 0.13
 	leg.height = 0.82
-	_mesh(leg, Color("#354b60"), visual, Vector3(-0.22, 0.36, 0))
-	_mesh(leg, Color("#354b60"), visual, Vector3(0.22, 0.36, 0))
+	left_leg = _mesh(leg, Color("#354b60"), visual, Vector3(-0.22, 0.36, 0))
+	right_leg = _mesh(leg, Color("#354b60"), visual, Vector3(0.22, 0.36, 0))
 	var arm := CapsuleMesh.new()
 	arm.radius = 0.13
 	arm.height = 0.82
-	_mesh(arm, Color("#2a775a"), visual, Vector3(-0.53, 1.08, 0))
-	_mesh(arm, Color("#2a775a"), visual, Vector3(0.53, 1.08, 0))
+	left_arm = _mesh(arm, Color("#2a775a"), visual, Vector3(-0.53, 1.08, 0))
+	right_arm = _mesh(arm, Color("#2a775a"), visual, Vector3(0.53, 1.08, 0))
 	var eye := SphereMesh.new()
 	eye.radius = 0.05
 	eye.height = 0.1
@@ -135,14 +143,14 @@ func _build_visual() -> void:
 func _build_camera() -> void:
 	spring_arm = SpringArm3D.new()
 	spring_arm.name = "SpringArm3D"
-	spring_arm.spring_length = 4.0
-	spring_arm.margin = 0.25
+	spring_arm.spring_length = 3.15
+	spring_arm.margin = 0.16
 	spring_arm.rotation = Vector3(pitch, yaw, 0)
 	add_child(spring_arm)
 	camera = Camera3D.new()
 	camera.name = "CameraOmbro"
-	camera.position = Vector3(0.95, 1.85, 0)
-	camera.fov = 68.0
+	camera.position = Vector3(0.82, 1.66, 0)
+	camera.fov = 64.0
 	spring_arm.add_child(camera)
 	camera.current = true
 
@@ -177,6 +185,11 @@ func set_touch(action: String, pressed: bool) -> void:
 		use_power(2)
 	elif action == "power3" and pressed:
 		use_power(3)
+	elif action == "attack" and pressed:
+		attack()
+
+func set_virtual_move(value: Vector2) -> void:
+	virtual_move = value
 
 func look(delta: Vector2) -> void:
 	yaw -= delta.x * 0.006
@@ -184,11 +197,15 @@ func look(delta: Vector2) -> void:
 	spring_arm.rotation = Vector3(pitch, yaw, 0)
 
 func _physics_process(delta: float) -> void:
+	animation_time += delta
+	attack_anim_timer = max(attack_anim_timer - delta, 0.0)
 	attack_cooldown = max(attack_cooldown - delta, 0.0)
 	for i in range(power_cooldowns.size()): power_cooldowns[i] = max(power_cooldowns[i] - delta, 0.0)
 	speed_boost_timer = max(speed_boost_timer - delta, 0.0)
 	var x := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 	var z := float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
+	x += virtual_move.x
+	z += virtual_move.y
 	if input_state.left: x -= 1.0
 	if input_state.right: x += 1.0
 	if input_state.forward: z -= 1.0
@@ -209,6 +226,7 @@ func _physics_process(delta: float) -> void:
 		backpack.position.y = 1.05 + sin(Time.get_ticks_msec() * 0.018) * 0.035
 	else:
 		backpack.rotation.z = lerp(backpack.rotation.z, 0.0, delta * 5.0)
+	_animate_body(direction.length() > 0.05, delta)
 	# A cabeça acompanha suavemente o rumo da câmera, sem girar o tronco inteiro.
 	if head_node:
 		head_node.rotation.y = lerp_angle(head_node.rotation.y, clamp(yaw - visual.rotation.y, -0.9, 0.9), delta * 7.0)
@@ -223,6 +241,7 @@ func _physics_process(delta: float) -> void:
 
 func attack() -> void:
 	attack_cooldown = 0.48
+	attack_anim_timer = 0.42
 	sword_sound.play()
 	# Saque rápido da cintura: a lâmina começa baixa e avança para a frente durante o golpe.
 	var start := sword.rotation
@@ -250,6 +269,28 @@ func attack() -> void:
 		if area.has_method("take_damage"):
 			area.take_damage(10)
 	hit.queue_free()
+
+func _animate_body(moving: bool, delta: float) -> void:
+	var breath := sin(animation_time * 2.2)
+	if moving:
+		var stride := sin(animation_time * 11.5)
+		left_leg.rotation.x = lerp(left_leg.rotation.x, stride * 0.48, delta * 12.0)
+		right_leg.rotation.x = lerp(right_leg.rotation.x, -stride * 0.48, delta * 12.0)
+		left_arm.rotation.x = lerp(left_arm.rotation.x, -stride * 0.28, delta * 10.0)
+		right_arm.rotation.x = lerp(right_arm.rotation.x, stride * 0.28, delta * 10.0)
+		visual.rotation.z = lerp(visual.rotation.z, sin(animation_time * 5.8) * 0.035, delta * 8.0)
+		visual.position.y = lerp(visual.position.y, abs(stride) * 0.035, delta * 10.0)
+	else:
+		left_leg.rotation.x = lerp(left_leg.rotation.x, 0.0, delta * 7.0)
+		right_leg.rotation.x = lerp(right_leg.rotation.x, 0.0, delta * 7.0)
+		left_arm.rotation.x = lerp(left_arm.rotation.x, breath * 0.045, delta * 5.0)
+		right_arm.rotation.x = lerp(right_arm.rotation.x, -breath * 0.045, delta * 5.0)
+		torso_node.scale.y = lerp(torso_node.scale.y, 1.0 + breath * 0.018, delta * 4.0)
+		visual.rotation.z = lerp(visual.rotation.z, 0.0, delta * 5.0)
+		visual.position.y = lerp(visual.position.y, breath * 0.012, delta * 4.0)
+	if attack_anim_timer > 0.0:
+		# Estocada: o braço empurra a espada para a frente.
+		right_arm.rotation.x = lerp(right_arm.rotation.x, -0.72, delta * 18.0)
 
 func take_damage(amount: int) -> void:
 	health = max(health - amount, 0)
