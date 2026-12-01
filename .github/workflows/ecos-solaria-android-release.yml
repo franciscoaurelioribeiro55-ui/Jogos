@@ -20,9 +20,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Prepare Android export tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq openjdk-17-jdk-headless unzip wget
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz -O /tmp/godot-templates.tpz
+          unzip -j -o /tmp/godot-templates.tpz 'templates/android_debug.apk' 'templates/android_release.apk' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
       - name: Export Android APK
         run: |
           mkdir -p builds
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           godot --headless --path . --export-release Android builds/EcosDeSolaria-${GITHUB_REF_NAME}.apk
           sha256sum builds/EcosDeSolaria-${GITHUB_REF_NAME}.apk > builds/EcosDeSolaria-${GITHUB_REF_NAME}.apk.sha256
       - name: Publish GitHub release
