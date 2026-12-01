@@ -17,7 +17,9 @@ Base de um jogo 3D de aventura em **Godot 4.7.2**, com fantasia low-poly, mapa p
 - As criaturas das sombras perseguem em silêncio; apenas a narração da história do prólogo é reproduzida.
 - Vila de Solária sem inimigos, com NPC feminina em frente a uma casa, pose de mão na cintura, interação e fala com voz feminina de zoação.
 - Cinco baús espalhados pelo mapa: ataque-os com a espada para receber 100 de ouro e aumentar a evolução.
-- Três poderes iniciais da espada: **DASH** cortador, **RÁPIDO** por 4 segundos e **NÉVOA**, que deixa as criaturas perdidas por 4 segundos e reproduz uma voz masculina sussurrada.
+- Três poderes iniciais da espada: **DASH** cortador, **RÁPIDO** por 6 minutos e **NÉVOA**, que deixa as criaturas perdidas por 4 segundos e reproduz uma voz masculina sussurrada.
+- O poder **RÁPIDO** aumenta a velocidade por 6 minutos; **NÉVOA** cria uma neblina ambiental forte por 6 segundos, permitindo enxergar apenas objetos próximos.
+- Cada golpe da espada causa 10 de dano; criaturas têm 20 de vida e causam 30 de dano; o jogador começa com 700 de vida.
 - O portal subterrâneo fica bloqueado até a abertura de três baús; a evolução é mostrada no HUD junto com o ouro.
 - Controles touch: direcional, pulo, espada, **INTERAGIR**, **DASH**, **RÁPIDO**, **NÉVOA** e **DESCER / SUBIR**.
 - Projeto offline, sem login, multiplayer ou pagamentos.

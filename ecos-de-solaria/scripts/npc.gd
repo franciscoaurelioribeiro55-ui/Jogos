@@ -4,11 +4,12 @@ class_name SolariaNPC
 var target: Node3D
 var hostile := false
 var speed := 1.8
-var health := 2
+var health := 20
 var body_visual: Node3D
 var base_y := 0.0
 var phase := 0.0
 var stunned_timer := 0.0
+var attack_timer := 0.0
 
 func setup(player: Node3D, is_hostile: bool) -> void:
 	target = player
@@ -79,6 +80,7 @@ func set_stunned(duration: float) -> void:
 func _physics_process(delta: float) -> void:
 	phase += delta
 	stunned_timer = max(stunned_timer - delta, 0.0)
+	attack_timer = max(attack_timer - delta, 0.0)
 	if stunned_timer > 0.0:
 		velocity = Vector3.ZERO
 		return
@@ -90,5 +92,8 @@ func _physics_process(delta: float) -> void:
 			rotation.y = lerp_angle(rotation.y, atan2(-velocity.x, -velocity.z), delta * 5.0)
 		else:
 			velocity = Vector3.ZERO
+			if attack_timer <= 0.0 and target.has_method("take_damage"):
+				target.take_damage(30)
+				attack_timer = 0.9
 		move_and_slide()
 		body_visual.position.y = sin(phase * 10.0) * 0.05

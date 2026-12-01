@@ -17,6 +17,8 @@ var npc_female_voice: AudioStreamPlayer
 var mist_voice: AudioStreamPlayer
 var portal_surface: Area3D
 var portal_depth: Area3D
+var world_environment: WorldEnvironment
+var fog_environment: Environment
 var in_depth := false
 var intro_open := true
 var gold := 0
@@ -99,6 +101,8 @@ func box(pos: Vector3, size: Vector3, color: Color, collision := true) -> MeshIn
 func _build_environment() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
+	world_environment = env
+	fog_environment = e
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color("#769da6")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -496,7 +500,7 @@ func _process(delta: float) -> void:
 func _update_status() -> void:
 	var status := touch_layer.get_node_or_null("Status") as Label
 	if status:
-		status.text = "OURO: %d   EVOLUÇÃO: %d/%d" % [gold, evolution, portal_requirement]
+		status.text = "VIDA: %d/%d   OURO: %d   EVOLUÇÃO: %d/%d" % [player.health, player.max_health, gold, evolution, portal_requirement]
 
 func collect_treasure(_pos: Vector3) -> void:
 	gold += 100
@@ -509,7 +513,16 @@ func collect_treasure(_pos: Vector3) -> void:
 
 func activate_mist() -> void:
 	mist_voice.play()
-	dialogue.text = "A névoa cobre as ruínas; as criaturas ficam perdidas!"
+	dialogue.text = "Névoa total! Só é possível enxergar o que está bem perto."
+	if fog_environment:
+		fog_environment.fog_enabled = true
+		fog_environment.fog_light_color = Color("#8797a1")
+		fog_environment.fog_density = 0.24
+		fog_environment.fog_height = 1.2
+		fog_environment.fog_height_density = 0.45
+		var fog_tween := create_tween()
+		fog_tween.tween_interval(6.0)
+		fog_tween.tween_callback(func(): fog_environment.fog_enabled = false)
 	for enemy in hostile_nodes:
 		if is_instance_valid(enemy) and enemy.has_method("set_stunned"):
 			enemy.set_stunned(4.0)

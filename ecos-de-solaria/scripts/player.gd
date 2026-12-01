@@ -21,6 +21,10 @@ var look_touch_id := -1
 var last_look_position := Vector2.ZERO
 var power_cooldowns := [0.0, 0.0, 0.0]
 var speed_boost_timer := 0.0
+var max_health := 700
+var health := 700
+var sword_ready_position := Vector3(0.62, 1.18, -0.06)
+var sword_sheathed_position := Vector3(0.62, 0.64, 0.28)
 
 func _ready() -> void:
 	_collision()
@@ -220,11 +224,16 @@ func _physics_process(delta: float) -> void:
 func attack() -> void:
 	attack_cooldown = 0.48
 	sword_sound.play()
+	# Saque rápido da cintura: a lâmina começa baixa e avança para a frente durante o golpe.
 	var start := sword.rotation
+	sword.position = sword_sheathed_position
+	sword.rotation_degrees = Vector3(-18, 0, -55)
 	var tween := create_tween()
-	sword.rotation = start
+	tween.set_parallel(false)
+	tween.tween_property(sword, "position", sword_ready_position + Vector3(0, 0.0, -0.55), 0.10)
 	tween.tween_property(sword, "rotation", start * Quaternion(Vector3.UP, -1.8), 0.12)
 	tween.tween_property(sword, "rotation", start, 0.25)
+	tween.tween_property(sword, "position", sword_ready_position, 0.12)
 	var hit := Area3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -236,11 +245,19 @@ func attack() -> void:
 	await get_tree().create_timer(0.08).timeout
 	for body in hit.get_overlapping_bodies():
 		if body.has_method("take_damage"):
-			body.take_damage(1)
+			body.take_damage(10)
 	for area in hit.get_overlapping_areas():
 		if area.has_method("take_damage"):
-			area.take_damage(1)
+			area.take_damage(10)
 	hit.queue_free()
+
+func take_damage(amount: int) -> void:
+	health = max(health - amount, 0)
+	dialogue_feedback("Você recebeu %d de dano. Vida: %d/%d" % [amount, health, max_health])
+	if health <= 0:
+		health = max_health
+		global_position = Vector3(0, 0.7, 5)
+		dialogue_feedback("Você caiu, mas a luz de Solária o trouxe de volta.")
 
 func use_power(which: int) -> void:
 	if which < 1 or which > 3 or power_cooldowns[which - 1] > 0.0: return
@@ -248,13 +265,16 @@ func use_power(which: int) -> void:
 	if which == 1:
 		# Dash cortador: avanço rápido acompanhado do golpe da espada.
 		velocity += -visual.global_transform.basis.z * 13.0
+		sword.position = sword_sheathed_position
+		sword.rotation_degrees = Vector3(-22, 0, -55)
 		attack()
 		sword.modulate = Color("#fff1a8")
 		create_tween().tween_property(sword, "modulate", Color.WHITE, 0.35)
 	elif which == 2:
-		# Velocidade muito grande por quatro segundos.
-		speed_boost_timer = 4.0
-		dialogue_feedback("Velocidade solar ativada por 4 segundos!")
+		# Velocidade muito grande por seis minutos.
+		speed_boost_timer = 360.0
+		power_cooldowns[which - 1] = 365.0
+		dialogue_feedback("Velocidade solar ativada por 6 minutos!")
 	else:
 		# Névoa: o mundo principal atordoa as criaturas e reproduz a voz debochada.
 		if get_parent().has_method("activate_mist"):
