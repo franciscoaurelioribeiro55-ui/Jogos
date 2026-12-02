@@ -14,7 +14,7 @@ O projeto inclui a configuração base para Android arm64-v8a. O APK de testes �
 
 Não são usados assets comerciais ou downloads externos.
 
-## Sistemas da versão 1.9.0
+## Sistemas da versão 2.1.0
 
 A versão inclui tudo da 1.2.0 e acrescenta:
 
@@ -67,3 +67,11 @@ A versão inclui tudo da 1.2.0 e acrescenta:
 - Fogo com Bola de Fogo explosiva, Sopro Ígneo em cone, Impulso Solar, Pilar de Lava, Escudo Ardente e Meteoro;
 - Gelo com Lança Glacial, Era do Gelo, Patinação, Muralha de Cristal, Chuva de Granizo e Espada Congelada;
 - as descrições das skills aparecem ao ativá-las, junto com a animação correspondente.
+- corrida elástica inspirada em um herói de anime, com tronco inclinado e braços lançados para trás;
+- física visual reforçada nos golpes: braço, punho, tronco e câmera reagem ao impacto;
+- efeitos sonoros e gritos de batalha com o nome das skills de Fogo, Gelo e Magma;
+- loja de barcos com compra obrigatória antes de embarcar: pequeno por ฿100, maior por ฿2.000 e grande por ฿4.000;
+- botão **COMPRAR BARCO / EMBARCAR** integrado à doca e tamanho do barco salvo no progresso;
+- frutas mantidas com seis poderes cada e preços a partir de ฿1.500: Fogo ฿1.500, Gelo ฿1.800, Magma ฿3.000 e Lava ฿4.500;
+- minimapa GPS atualizado em tempo real conforme o personagem se desloca;
+- orientação Android em tela cheia e paisagem, com workflow próprio para a Release `one-piece-rpg-v*`.

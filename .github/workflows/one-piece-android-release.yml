@@ -1,0 +1,49 @@
+name: One Piece RPG 3D Android Release
+
+on:
+  push:
+    tags:
+      - 'one-piece-rpg-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.7.2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Prepare Android export tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq openjdk-17-jdk-headless unzip wget
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz -O /tmp/godot-templates.tpz
+          unzip -j -o /tmp/godot-templates.tpz 'templates/android_debug.apk' 'templates/android_release.apk' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+      - name: Export Android APK
+        run: |
+          rm -rf builds
+          mkdir -p builds
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          godot --headless --path . --export-debug Android "builds/OnePieceRPG3D-${GITHUB_REF_NAME}.apk"
+          sha256sum "builds/OnePieceRPG3D-${GITHUB_REF_NAME}.apk" > "builds/OnePieceRPG3D-${GITHUB_REF_NAME}.apk.sha256"
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: one-piece-rpg-3d-apk
+          path: builds/*
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: One Piece RPG 3D ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            builds/OnePieceRPG3D-${{ github.ref_name }}.apk
+            builds/OnePieceRPG3D-${{ github.ref_name }}.apk.sha256

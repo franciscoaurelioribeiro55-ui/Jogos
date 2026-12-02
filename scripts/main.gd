@@ -48,7 +48,9 @@ var marine_spawn := Vector3(-120, 0, -105)
 var pirate_spawn := Vector3(0, 0, -135)
 var boat: Node3D
 var on_boat := false
+var boat_owned := "none"
 var boat_button: Button
+var boat_menu: Panel
 var save_button: Button
 var load_button: Button
 var autosave_timer := 0.0
@@ -97,8 +99,13 @@ var inventory_panel: Panel
 var ice_slide_time := 0.0
 var water_damage_timer := 0.0
 var fruit_vendor_position := Vector3(28, 1.5, -124)
+var boat_catalog := {
+    "pequeno": {"name": "Barco Pequeno", "cost": 100, "scale": 0.72},
+    "medio": {"name": "Barco Maior", "cost": 2000, "scale": 1.0},
+    "grande": {"name": "Barco Grande", "cost": 4000, "scale": 1.35}
+}
 var fruit_catalog := {
-    "fogo": {"name": "Mera Mera — Fogo", "cost": 1200, "mult": 2.5, "color": Color("#ff6a2a"), "skills": ["Bola de Fogo", "Sopro Ígneo", "Impulso Solar", "Pilar de Lava", "Escudo Ardente", "Meteoro"]},
+    "fogo": {"name": "Mera Mera — Fogo", "cost": 1500, "mult": 2.5, "color": Color("#ff6a2a"), "skills": ["Bola de Fogo", "Sopro Ígneo", "Impulso Solar", "Pilar de Lava", "Escudo Ardente", "Meteoro"]},
     "gelo": {"name": "Hie Hie — Gelo", "cost": 1800, "mult": 3.0, "color": Color("#75dfff"), "skills": ["Lança Glacial", "Era do Gelo", "Patinação", "Muralha de Cristal", "Chuva de Granizo", "Espada Congelada"]},
     "magma": {"name": "Magu Magu — Magma", "cost": 3000, "mult": 4.0, "color": Color("#ef3b22"), "skills": ["Punho de Magma", "Cão de Magma", "Chuva Vulcânica", "Meteoro de Magma", "Armadura Magmática", "Erupção Suprema"]},
     "lava": {"name": "Lava — Vulcão", "cost": 4500, "mult": 5.0, "color": Color("#ffb51b"), "skills": ["Jato de Lava", "Ruptura Vulcânica", "Onda de Lava", "Vulcão Supremo", "Inferno", "Rei do Vulcão"]}
@@ -537,12 +544,18 @@ func _update_player(delta: float) -> void:
         player_right_leg.rotation.x = -sin(run_time) * 0.62
         player_left_arm.rotation.x = -sin(run_time) * 0.48
         player_right_arm.rotation.x = sin(run_time) * 0.48
-        player_mesh.rotation.x = sin(run_time * 0.7) * 0.035
+        # Corrida elástica estilizada: tronco inclinado e braços lançados para trás.
+        player_left_arm.rotation.z = -0.24
+        player_right_arm.rotation.z = 0.24
+        player_mesh.rotation.x = -0.14 - abs(sin(run_time * 0.5)) * 0.06
     elif not jumping and not flying:
         player_left_leg.rotation.x = lerp(player_left_leg.rotation.x, 0.0, delta * 8.0)
         player_right_leg.rotation.x = lerp(player_right_leg.rotation.x, 0.0, delta * 8.0)
         player_left_arm.rotation.x = lerp(player_left_arm.rotation.x, 0.0, delta * 8.0)
         player_right_arm.rotation.x = lerp(player_right_arm.rotation.x, 0.0, delta * 8.0)
+        player_left_arm.rotation.z = lerp(player_left_arm.rotation.z, 0.0, delta * 8.0)
+        player_right_arm.rotation.z = lerp(player_right_arm.rotation.z, 0.0, delta * 8.0)
+        player_mesh.rotation.x = lerp(player_mesh.rotation.x, 0.0, delta * 8.0)
     if on_boat:
         var boat_next := boat.position + dir * PLAYER_SPEED * delta * 1.65
         if _is_water_position(boat_next):
@@ -637,14 +650,65 @@ func _toggle_boat() -> void:
     if not game_started: return
     if on_boat:
         on_boat = false
-        player.position = pirate_spawn + Vector3(14, GROUND_Y, 9)
+        player.position = boat.position + Vector3(0, GROUND_Y, 4.0)
         _toast("Você desembarcou!")
-    elif player.position.distance_to(boat.position) < 38.0:
+    elif boat_owned != "none" and player.position.distance_to(boat.position) < 38.0:
         on_boat = true
         player.position = boat.position + Vector3(0, GROUND_Y, 0)
-        _toast("Embarcou! Use os botões para navegar.")
+        _toast("Embarcou no %s! Use o joystick para navegar." % boat_catalog[boat_owned]["name"])
+    elif player.position.distance_to(boat.position) < 38.0:
+        if boat_menu: boat_menu.visible = true
+        _toast("Compre um barco antes de embarcar.")
     else:
-        _toast("Chegue perto do barco para embarcar.")
+        _toast("Chegue perto da doca para comprar ou embarcar.")
+
+func _setup_boat_menu(layer: CanvasLayer, vp: Vector2) -> void:
+    boat_menu = Panel.new()
+    boat_menu.position = Vector2(vp.x * 0.5 - 220, vp.y * 0.5 - 160)
+    boat_menu.size = Vector2(440, 320)
+    boat_menu.add_theme_stylebox_override("panel", _ui_box(Color(0.02, 0.08, 0.13, 0.98), Color("#65d6e5"), 22))
+    boat_menu.visible = false
+    layer.add_child(boat_menu)
+    var title := Label.new()
+    title.text = "LOJA DE BARCOS\nCompre para navegar entre as ilhas"
+    title.position = Vector2(20, 18)
+    title.size = Vector2(400, 58)
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 21)
+    title.add_theme_color_override("font_color", Color("#ffe36d"))
+    boat_menu.add_child(title)
+    var y := 92.0
+    for boat_id in boat_catalog.keys():
+        var item: Dictionary = boat_catalog[boat_id]
+        var b := Button.new()
+        b.text = str(item["name"]) + " — ฿" + str(item["cost"])
+        b.position = Vector2(30, y)
+        b.size = Vector2(380, 50)
+        _style_button(b, Color("#175672"), Color("#2a9bb2"))
+        b.pressed.connect(func(): _buy_boat(str(boat_id)))
+        boat_menu.add_child(b)
+        y += 60.0
+    var close := Button.new()
+    close.text = "FECHAR"
+    close.position = Vector2(150, 270)
+    close.size = Vector2(140, 38)
+    _style_button(close, Color("#4f5260"), Color("#767b8c"))
+    close.pressed.connect(func(): boat_menu.visible = false)
+    boat_menu.add_child(close)
+
+func _buy_boat(boat_id: String) -> void:
+    var item: Dictionary = boat_catalog[boat_id]
+    if boat_owned == boat_id:
+        _toast("Você já possui esse barco.")
+        return
+    if coins < int(item["cost"]):
+        _toast("Dinheiro insuficiente. Derrote NPCs para ganhar ฿.")
+        return
+    coins -= int(item["cost"])
+    boat_owned = boat_id
+    boat.scale = Vector3.ONE * float(item["scale"])
+    boat_menu.visible = false
+    _toast("Comprou %s por ฿%d. Agora toque em EMBARCAR." % [item["name"], item["cost"]])
 
 func _jump() -> void:
     if not game_started or on_boat or flying: return
@@ -733,8 +797,14 @@ func _attack() -> void:
     camera_shake = 0.12
     if player_right_arm:
         var punch_tween := create_tween()
-        punch_tween.tween_property(player_right_arm, "rotation", Vector3(-0.25, 0, -0.9), 0.07)
+        punch_tween.set_parallel(true)
+        punch_tween.tween_property(player_right_arm, "rotation", Vector3(-0.42, 0, -1.18), 0.07)
+        punch_tween.tween_property(player_mesh, "rotation", Vector3(-0.24, 0, 0), 0.07)
+        punch_tween.tween_property(visible_fist, "scale", Vector3(1.35, 1.35, 1.35), 0.07)
+        punch_tween.chain().set_parallel(true)
         punch_tween.tween_property(player_right_arm, "rotation", Vector3.ZERO, 0.18)
+        punch_tween.tween_property(player_mesh, "rotation", Vector3.ZERO, 0.18)
+        punch_tween.tween_property(visible_fist, "scale", Vector3.ONE, 0.18)
     var hit := false
     var power_name := "Gomu Gomu"
     var forward := -player.global_transform.basis.z
@@ -764,7 +834,27 @@ func _attack() -> void:
                 level = 6 + kills / 3
                 max_hp = 220 + level * 16
                 hp = min(max_hp, hp + 40)
-    _toast(("Ventilador de tapas!" if fan_time > 0.0 else power_name + "!" ) if hit else "Ataque!")
+    if fan_time > 0.0:
+        _toast("Ventilador de tapas!")
+        _play_power_callout("Ventilador de tapas")
+    else:
+        _toast((power_name + "!") if hit else "Ataque!")
+        _play_power_callout(power_name if hit else "Gomu Gomu no Pistol")
+
+func _play_power_callout(power_name: String) -> void:
+    # Cada nome pode ter um WAV próprio; se ainda não existir, o golpe mantém o SFX físico.
+    var safe_name := power_name.to_lower().replace("á", "a").replace("ã", "a").replace("â", "a").replace("é", "e").replace("ê", "e").replace("í", "i").replace("ó", "o").replace("ô", "o").replace("ú", "u").replace("ç", "c").replace(" ", "_").replace("—", "").replace("-", "")
+    var path := "res://assets/power_calls/" + safe_name + ".wav"
+    if ResourceLoader.exists(path):
+        var voice := AudioStreamPlayer.new()
+        voice.stream = load(path)
+        voice.volume_db = -1.0
+        add_child(voice)
+        voice.finished.connect(voice.queue_free)
+        voice.play()
+    elif action_sfx_player:
+        action_sfx_player.pitch_scale = 1.0 + float(power_name.length() % 5) * 0.04
+        action_sfx_player.play()
 
 func _skill_effect(forward: Vector3) -> void:
     var effect_color := Color("#ffe66d")
@@ -891,6 +981,7 @@ func _setup_ui() -> void:
     _style_button(boat_button, Color("#17677c"), Color("#2e9bb2"))
     boat_button.pressed.connect(_toggle_boat)
     layer.add_child(boat_button)
+    _setup_boat_menu(layer, vp)
     save_button = Button.new()
     save_button.text = "SALVAR"
     save_button.position = Vector2(vp.x - 190, 245)
@@ -1171,6 +1262,8 @@ func _use_fruit_skill(index: int) -> void:
     if not _is_land_position(player.position) and not (current_fruit == "gelo" and index == 2):
         _toast("A maldição do mar enfraquece a fruta!")
         return
+    var skill_name := str(fruit_catalog[current_fruit]["skills"][index])
+    _play_power_callout(skill_name)
     if current_fruit == "gelo" and index == 2:
         ice_slide_time = 120.0
         _toast("Patinação: rastro de gelo e velocidade aumentada!")
@@ -1344,7 +1437,7 @@ func _buy_weapon(weapon_id: String) -> void:
 
 func _save_game() -> void:
     if not game_started or player == null: return
-    var data := {"faction": faction, "level": level, "kills": kills, "coins": coins, "hp": hp, "max_hp": max_hp, "x": player.position.x, "y": player.position.y, "z": player.position.z, "on_boat": on_boat, "weapon": current_weapon, "fruit": current_fruit, "inventory": inventory, "version": 4}
+    var data := {"faction": faction, "level": level, "kills": kills, "coins": coins, "hp": hp, "max_hp": max_hp, "x": player.position.x, "y": player.position.y, "z": player.position.z, "on_boat": on_boat, "boat_owned": boat_owned, "weapon": current_weapon, "fruit": current_fruit, "inventory": inventory, "version": 5}
     var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
     if file:
         file.store_string(JSON.stringify(data))
@@ -1365,6 +1458,9 @@ func _load_game() -> void:
     coins = int(data.get("coins", 15000))
     hp = int(data.get("hp", 220))
     max_hp = int(data.get("max_hp", 220))
+    boat_owned = str(data.get("boat_owned", "none"))
+    if boat_owned != "none" and boat_catalog.has(boat_owned):
+        boat.scale = Vector3.ONE * float(boat_catalog[boat_owned]["scale"])
     current_weapon = str(data.get("weapon", "punho"))
     current_fruit = str(data.get("fruit", "gomu"))
     inventory = data.get("inventory", [])
@@ -1389,7 +1485,7 @@ func _update_ui() -> void:
             skill_count = int(weapon_catalog[current_weapon]["skills"])
         weapon_button.text = "ARMAS\n" + weapon_name + " · " + str(skill_count) + " skills"
     if boat_button:
-        boat_button.text = "DESEMBARCAR" if on_boat else "EMBARCAR"
+        boat_button.text = "DESEMBARCAR" if on_boat else ("EMBARCAR" if boat_owned != "none" else "COMPRAR BARCO")
 
 func _toast(text: String) -> void:
     if toast == null: return
