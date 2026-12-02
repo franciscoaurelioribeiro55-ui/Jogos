@@ -15,6 +15,7 @@ var prologue_audio: AudioStreamPlayer
 var background_music: AudioStreamPlayer
 var npc_female_voice: AudioStreamPlayer
 var mist_voice: AudioStreamPlayer
+var idle_voice: AudioStreamPlayer
 var portal_surface: Area3D
 var portal_depth: Area3D
 var world_environment: WorldEnvironment
@@ -25,6 +26,13 @@ var gold := 0
 var evolution := 0
 var chests_opened := 0
 var portal_requirement := 3
+var player_level := 1
+var defeated_count := 0
+var follower_npc: Node3D
+var final_boss: SolariaNPC
+var minimap: SolariaMinimap
+var rain_particles: GPUParticles3D
+var night_light: DirectionalLight3D
 
 func _ready() -> void:
 	_build_environment()
@@ -34,6 +42,7 @@ func _ready() -> void:
 	_build_audio()
 	_build_hostiles()
 	_build_chests()
+	_build_night_rain()
 
 func _tone(freq: float, duration: float) -> AudioStreamWAV:
 	var rate := 22050
@@ -69,6 +78,9 @@ func _build_audio() -> void:
 	mist_voice = AudioStreamPlayer.new()
 	mist_voice.stream = load("res://assets/audio/poder_nevoa_voz.wav")
 	add_child(mist_voice)
+	idle_voice = AudioStreamPlayer.new()
+	idle_voice.stream = load("res://assets/audio/idle_desistencia.wav")
+	add_child(idle_voice)
 
 func mat(color: Color, roughness := 0.8, emission := Color.BLACK) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -104,10 +116,10 @@ func _build_environment() -> void:
 	world_environment = env
 	fog_environment = e
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("#769da6")
+	e.background_color = Color("#101b32")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("#b8e0d5")
-	e.ambient_light_energy = 0.78
+	e.ambient_light_color = Color("#7186bd")
+	e.ambient_light_energy = 0.42
 	e.glow_enabled = true
 	e.glow_intensity = 0.35
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -115,8 +127,9 @@ func _build_environment() -> void:
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -28, 0)
-	sun.light_color = Color("#ffe2ae")
-	sun.light_energy = 1.35
+	sun.light_color = Color("#8ca7e5")
+	sun.light_energy = 0.65
+	night_light = sun
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 100.0
 	add_child(sun)
@@ -127,10 +140,36 @@ func _build_environment() -> void:
 	fill.omni_range = 20.0
 	add_child(fill)
 
+func _build_night_rain() -> void:
+	rain_particles = GPUParticles3D.new()
+	rain_particles.name = "ChuvaNoturna"
+	rain_particles.amount = 900
+	rain_particles.lifetime = 1.25
+	rain_particles.preprocess = 1.25
+	rain_particles.local_coords = false
+	rain_particles.position = Vector3(0, 15, 0)
+	var process_material := ParticleProcessMaterial.new()
+	process_material.direction = Vector3(0, -1, 0)
+	process_material.gravity = Vector3(0, -7, 0)
+	process_material.initial_velocity_min = 15.0
+	process_material.initial_velocity_max = 21.0
+	process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	process_material.emission_box_extents = Vector3(48, 2, 48)
+	rain_particles.process_material = process_material
+	var drop := QuadMesh.new()
+	drop.size = Vector2(0.025, 1.2)
+	var rain_mat := StandardMaterial3D.new()
+	rain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rain_mat.albedo_color = Color(0.56, 0.72, 1.0, 0.46)
+	rain_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	drop.material = rain_mat
+	rain_particles.draw_pass_1 = drop
+	add_child(rain_particles)
+
 func _build_world() -> void:
 	# Ilha ampliada, com uma plataforma de acesso e um setor subterrâneo.
-	box(Vector3(0, -0.3, 0), Vector3(76, 0.5, 76), Color("#426d55"))
-	box(Vector3(0, -0.02, 0), Vector3(62, 0.12, 62), Color("#a8a16f"), false)
+	box(Vector3(0, -0.3, 0), Vector3(112, 0.5, 112), Color("#426d55"))
+	box(Vector3(0, -0.02, 0), Vector3(96, 0.12, 96), Color("#a8a16f"), false)
 	for p in [Vector3(-8, 1.5, -7), Vector3(-2, 1.5, -9), Vector3(-7, 1.5, -1)]:
 		box(p, Vector3(4.2, 3.0, 3.6), Color("#d7b27b"))
 		box(p + Vector3(0, 2.3, 0), Vector3(4.8, 0.35, 4.2), Color("#7d463c"), false)
@@ -143,7 +182,7 @@ func _build_world() -> void:
 		_tree(p)
 	_add_npc(Vector3(-4, 0.5, -4), "Mira, a guardiã", "O cristal dorme sob as ruínas. Toque o alaúde e desperte a luz.")
 	_add_npc(Vector3(10, 0.5, 8), "Téo, o cartógrafo", "A vila é segura, mas as pedras antigas ainda guardam ecos.")
-	_add_female_npc(Vector3(-10, 0.5, -8))
+	follower_npc = _add_female_npc(Vector3(-10, 0.5, -8))
 	for chest_pos in [Vector3(-15, 0.35, -5), Vector3(7, 0.35, -8), Vector3(15, 0.35, 15), Vector3(-9, -4.35, 14), Vector3(9, -4.35, 17)]:
 		_add_chest(chest_pos)
 	_add_sign("VILA DE SOLÁRIA\nInício", Vector3(0, 1.1, -14), Color("#f4d28c"))
@@ -185,7 +224,7 @@ func _add_npc(pos: Vector3, name_text: String, line: String) -> void:
 	npc.add_child(body)
 	npc_nodes.append(npc)
 
-func _add_female_npc(pos: Vector3) -> void:
+func _add_female_npc(pos: Vector3) -> Node3D:
 	var npc := StaticBody3D.new()
 	npc.position = pos
 	npc.set_meta("npc_name", "Dona Kaka")
@@ -227,6 +266,7 @@ func _add_female_npc(pos: Vector3) -> void:
 		arm.rotation_degrees = Vector3(0, 0, -55.0 * side)
 		npc.add_child(arm)
 	npc_nodes.append(npc)
+	return npc
 
 func _add_chest(pos: Vector3) -> void:
 	var chest := TreasureChest.new()
@@ -245,15 +285,38 @@ func _build_hostiles() -> void:
 		enemy.position = pos
 		add_child(enemy)
 		enemy.setup(player, true)
+		enemy.setup_level(1)
 		hostile_nodes.append(enemy)
 
+	# Duas cavernas com 24 inimigos cada, em níveis baixos para permitir evolução gradual.
+	for i in range(24):
+		_spawn_cave_enemy(Vector3(-22.0 + float(i % 6) * 2.2, -4.25, 3.0 + float(i / 6) * 2.6), 1, "Caverna Norte")
+		_spawn_cave_enemy(Vector3(8.0 + float(i % 6) * 2.2, -4.25, 5.0 + float(i / 6) * 2.6), 2, "Caverna Leste")
+	final_boss = SolariaNPC.new()
+	final_boss.position = Vector3(0, -4.25, 20)
+	add_child(final_boss)
+	final_boss.setup(player, true)
+	final_boss.setup_level(10, true)
+	hostile_nodes.append(final_boss)
+
+func _spawn_cave_enemy(pos: Vector3, enemy_level: int, cave_name: String) -> void:
+	var enemy := SolariaNPC.new()
+	enemy.position = pos
+	enemy.set_meta("cave_name", cave_name)
+	add_child(enemy)
+	enemy.setup(player, true)
+	enemy.setup_level(enemy_level)
+	hostile_nodes.append(enemy)
+
 func _build_underground() -> void:
-	# Sala subterrânea ampla, acessada por dois portais visuais.
-	box(Vector3(0, -5.2, 10), Vector3(32, 0.4, 26), Color("#26363b"))
+	# Duas cavernas amplas ligadas por uma galeria subterrânea.
+	box(Vector3(0, -5.2, 10), Vector3(76, 0.4, 42), Color("#26363b"))
+	box(Vector3(-24, -3.2, 10), Vector3(0.5, 4.0, 42), Color("#33494b"))
+	box(Vector3(24, -3.2, 10), Vector3(0.5, 4.0, 42), Color("#33494b"))
 	box(Vector3(0, -3.2, -3), Vector3(32, 4.0, 0.5), Color("#33494b"))
-	box(Vector3(-15, -3.2, 10), Vector3(0.5, 4.0, 26), Color("#33494b"))
-	box(Vector3(15, -3.2, 10), Vector3(0.5, 4.0, 26), Color("#33494b"))
-	box(Vector3(0, -3.2, 23), Vector3(32, 4.0, 0.5), Color("#33494b"))
+	box(Vector3(0, -3.2, 31), Vector3(76, 4.0, 0.5), Color("#33494b"))
+	_add_sign("CAVERNA NORTE\nNíveis 1-5", Vector3(-15, -2.1, 1), Color("#b5d6d1"))
+	_add_sign("CAVERNA LESTE\nNíveis 1-5", Vector3(14, -2.1, 1), Color("#b5d6d1"))
 	for p in [Vector3(-8, -4.0, 7), Vector3(0, -4.0, 14), Vector3(8, -4.0, 9)]:
 		var crystal := MeshInstance3D.new()
 		var prism := PrismMesh.new()
@@ -367,6 +430,12 @@ func _build_ui() -> void:
 	objective = _label("Explore a vila e encontre as ruínas", Vector2(34, 48), 15, Color("#d5ebe4"))
 	var status := _label("OURO: 0   EVOLUÇÃO: 0/%d" % portal_requirement, Vector2(850, 18), 17, Color("#ffe49a"))
 	status.name = "Status"
+	minimap = SolariaMinimap.new()
+	minimap.name = "MinimapaGPS"
+	minimap.position = Vector2(1060, 82)
+	minimap.size = Vector2(200, 158)
+	minimap.setup(player)
+	touch_layer.add_child(minimap)
 	dialogue = _label("", Vector2(300, 590), 22, Color("#fff1c2"))
 	dialogue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dialogue.size = Vector2(680, 70)
@@ -434,12 +503,16 @@ func _use_lute() -> void:
 		dialogue.text = "O alaúde ecoa suavemente..."
 		return
 	if nearest.has_meta("npc_name"):
+		if nearest == follower_npc:
+			nearest.set_meta("following_player", true)
+			dialogue.text = "Dona Kaka: kakakak... vou atrás de você até o fim da aventura!"
 		if nearest.has_meta("female_voice"):
 			npc_female_voice.play()
 		else:
 			voice_sound.pitch_scale = 0.9 + fmod(float(nearest.get_instance_id()), 5.0) * 0.05
 			voice_sound.play()
-		dialogue.text = "%s: %s" % [nearest.get_meta("npc_name"), nearest.get_meta("npc_line")]
+		if nearest != follower_npc:
+			dialogue.text = "%s: %s" % [nearest.get_meta("npc_name"), nearest.get_meta("npc_line")]
 	elif nearest.has_meta("crystal"):
 		voice_sound.pitch_scale = 1.35
 		voice_sound.play()
@@ -485,6 +558,7 @@ func _process(delta: float) -> void:
 			n.rotation.y = sin(world_time * 0.35 + n.position.x) * 0.035
 	if intro_open:
 		return
+	_update_follower(delta)
 	var near := _nearest_interactable()
 	_update_status()
 	if near != null and near.has_meta("npc_name"):
@@ -503,7 +577,7 @@ func _process(delta: float) -> void:
 func _update_status() -> void:
 	var status := touch_layer.get_node_or_null("Status") as Label
 	if status:
-		status.text = "VIDA: %d/%d   OURO: %d   EVOLUÇÃO: %d/%d" % [player.health, player.max_health, gold, evolution, portal_requirement]
+		status.text = "VIDA: %d/%d   NÍVEL: %d   OURO: %d" % [player.health, player.max_health, player_level, gold]
 
 func collect_treasure(_pos: Vector3) -> void:
 	gold += 100
@@ -529,3 +603,26 @@ func activate_mist() -> void:
 	for enemy in hostile_nodes:
 		if is_instance_valid(enemy) and enemy.has_method("set_stunned"):
 			enemy.set_stunned(4.0)
+
+func _update_follower(delta: float) -> void:
+	if not is_instance_valid(follower_npc) or not bool(follower_npc.get_meta("following_player", false)):
+		return
+	var target_pos := player.global_position + Vector3(2.0, 0, 1.8)
+	var offset := target_pos - follower_npc.global_position
+	offset.y = 0
+	if offset.length() > 2.4:
+		follower_npc.global_position += offset.normalized() * min(offset.length(), delta * 3.4)
+		follower_npc.rotation.y = lerp_angle(follower_npc.rotation.y, atan2(-offset.x, -offset.z), delta * 5.0)
+
+func play_idle_voice() -> void:
+	idle_voice.play()
+	dialogue.text = "E aí, você desistiu de jogar? Tô esperando!"
+
+func enemy_defeated(enemy_level: int, boss: bool) -> void:
+	defeated_count += 1
+	player_level += 5
+	if boss:
+		objective.text = "Boss final derrotado! O Cristal do Sol foi libertado!"
+		dialogue.text = "A aventura terminou: Solária está salva!"
+	else:
+		dialogue.text = "Inimigo derrotado! Você subiu 5 níveis. Nível %d." % player_level

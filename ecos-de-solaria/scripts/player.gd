@@ -33,6 +33,8 @@ var right_leg: Node3D
 var torso_node: Node3D
 var animation_time := 0.0
 var attack_anim_timer := 0.0
+var idle_timer := 0.0
+var idle_voice_played := false
 
 func _ready() -> void:
 	_collision()
@@ -56,10 +58,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _collision() -> void:
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.44
-	capsule.height = 1.95
+	capsule.radius = 0.38
+	capsule.height = 1.65
 	shape.shape = capsule
-	shape.position.y = 1.08
+	shape.position.y = 0.90
 	add_child(shape)
 
 func _mat(color: Color, metallic := 0.0, roughness := 0.72) -> StandardMaterial3D:
@@ -80,6 +82,7 @@ func _mesh(mesh: Mesh, color: Color, parent: Node3D, pos := Vector3.ZERO, metall
 func _build_visual() -> void:
 	visual = Node3D.new()
 	visual.name = "AventureiroRobusto"
+	visual.scale = Vector3(0.82, 0.82, 0.82)
 	add_child(visual)
 	var torso := CapsuleMesh.new()
 	torso.radius = 0.43
@@ -211,6 +214,15 @@ func _physics_process(delta: float) -> void:
 	if input_state.forward: z -= 1.0
 	if input_state.back: z += 1.0
 	var direction := Vector3(x, 0, z).limit_length(1.0)
+	if direction.length() > 0.05 or velocity.length() > 0.35:
+		idle_timer = 0.0
+		idle_voice_played = false
+	else:
+		idle_timer += delta
+		if idle_timer >= 40.0 and not idle_voice_played:
+			idle_voice_played = true
+			if get_parent().has_method("play_idle_voice"):
+				get_parent().play_idle_voice()
 	var basis := Basis(Vector3.UP, yaw)
 	var current_speed := speed * (1.8 if speed_boost_timer > 0.0 else 1.0)
 	var desired := (basis * Vector3(direction.x, 0, direction.z)) * current_speed

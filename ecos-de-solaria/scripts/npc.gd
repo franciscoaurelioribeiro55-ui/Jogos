@@ -10,12 +10,26 @@ var base_y := 0.0
 var phase := 0.0
 var stunned_timer := 0.0
 var attack_timer := 0.0
+var level := 1
+var max_health := 20
+var damage := 30
+var is_boss := false
 
 func setup(player: Node3D, is_hostile: bool) -> void:
 	target = player
 	hostile = is_hostile
 	_collision()
 	_build_visual()
+
+func setup_level(enemy_level: int, boss := false) -> void:
+	level = enemy_level
+	is_boss = boss
+	max_health = 180 if boss else 20 + max(enemy_level - 1, 0) * 5
+	health = max_health
+	damage = 50 if boss else 30 + max(enemy_level - 1, 0) * 3
+	speed = 2.1 if boss else 1.8 + min(enemy_level, 10) * 0.04
+	if body_visual:
+		body_visual.scale = Vector3(1.45, 1.45, 1.45) if boss else Vector3.ONE
 
 func _collision() -> void:
 	var shape := CollisionShape3D.new()
@@ -70,6 +84,9 @@ func take_damage(amount: int) -> void:
 	var tween := create_tween()
 	tween.tween_property(body_visual, "scale", Vector3.ONE, 0.18)
 	if health <= 0:
+		var world := get_parent()
+		if world.has_method("enemy_defeated"):
+			world.enemy_defeated(level, is_boss)
 		queue_free()
 
 func set_stunned(duration: float) -> void:
@@ -93,7 +110,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			velocity = Vector3.ZERO
 			if attack_timer <= 0.0 and target.has_method("take_damage"):
-				target.take_damage(30)
+				target.take_damage(damage)
 				attack_timer = 0.9
 		move_and_slide()
 		body_visual.position.y = sin(phase * 10.0) * 0.05
