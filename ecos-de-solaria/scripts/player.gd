@@ -147,12 +147,12 @@ func _build_camera() -> void:
 	spring_arm = SpringArm3D.new()
 	spring_arm.name = "SpringArm3D"
 	spring_arm.spring_length = 3.15
-	spring_arm.margin = 0.16
+	spring_arm.margin = 0.30
 	spring_arm.rotation = Vector3(pitch, yaw, 0)
 	add_child(spring_arm)
 	camera = Camera3D.new()
 	camera.name = "CameraOmbro"
-	camera.position = Vector3(0.82, 1.66, 0)
+	camera.position = Vector3(0.82, 1.42, 0)
 	camera.fov = 64.0
 	spring_arm.add_child(camera)
 	camera.current = true
@@ -196,7 +196,7 @@ func set_virtual_move(value: Vector2) -> void:
 
 func look(delta: Vector2) -> void:
 	yaw -= delta.x * 0.006
-	pitch = clamp(pitch - delta.y * 0.004, -0.75, 0.18)
+	pitch = clamp(pitch - delta.y * 0.004, -0.58, 0.04)
 	spring_arm.rotation = Vector3(pitch, yaw, 0)
 
 func _physics_process(delta: float) -> void:

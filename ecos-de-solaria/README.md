@@ -10,6 +10,10 @@ Base de um jogo 3D de aventura em **Godot 4.7.2**, com fantasia low-poly, mapa p
 - Mapa médio dividido em três áreas ligadas: Vila de Solária, Ruínas Antigas e Subterrâneo.
 - Vila de Solária como início, com placas de sinais; Ruínas Antigas com criaturas das sombras; Subterrâneo com o Cristal do Sol no final.
 - Mapa ampliado com duas cavernas subterrâneas, cada uma com 24 criaturas de níveis baixos para evolução progressiva.
+- A perseguição dos inimigos é isolada por camada: criaturas subterrâneas não atravessam o teto nem causam dano invisível na superfície.
+- Entrada da caverna com um buraco enorme e escuro na superfície, pedras rachadas e poeira visual; o interior usa preto, branco e cinza, com olhos dos inimigos brilhando como brasas fracas.
+- Inimigos fracos variados nas cavernas: ratos de cinza rápidos, morcegos sombrios voadores e goblins desbotados.
+- Os três goblins falam perto do jogador com tom triste e desolado: “Sem cor... sem brilho... o chefe levou tudo!”, “O Cristal foi pra baixo... mais fundo...” e “Ele quebrou a luz... agora tudo é cinza...”.
 - NPC Dona Kaka pode ser ativada pela interação e acompanha o jogador até o final da aventura.
 - Ambiente noturno com iluminação de lua e chuva procedural integrada ao mapa.
 - Boss final no fim do subterrâneo; cada criatura derrotada concede 5 níveis.
@@ -18,6 +22,7 @@ Base de um jogo 3D de aventura em **Godot 4.7.2**, com fantasia low-poly, mapa p
 - Câmera 3D over-the-shoulder muito próxima, levemente deslocada para o lado e inclinada para baixo, usando `SpringArm3D`.
 - Analógico virtual circular no lado esquerdo do Android; ataque, interação, pulo e poderes ficam no lado direito.
 - Arraste a região direita da tela para olhar para os lados e cima/baixo; botão direito do mouse também funciona no computador.
+- A câmera limita o ângulo inferior e usa margem maior no SpringArm3D para impedir que o jogador veja por baixo do solo.
 - Movimento, gravidade, colisões, pulo e ataque de espada com animação e som.
 - Animações procedurais de respiração/idle, balanço de braços e corpo durante a corrida, passos alternados dos pés e estocada para a frente durante o ataque.
 - Inimigos com corpo, animação de corrida e perseguição ao jogador.
@@ -46,3 +51,7 @@ godot --headless --path . --export-debug Android builds/EcosDeSolaria.apk
 ```
 
 O APK de protótipo usa assinatura debug. Para publicação na Google Play, configure um keystore privado de distribuição nos Secrets do GitHub.
+
+## Orientação automática no celular
+
+O jogo solicita tela cheia em paisagem e não fica espremido na vertical. Para fazer o celular voltar automaticamente ao retrato quando o APK for fechado, siga o passo a passo em [AUTOMACAO_ANDROID_ORIENTACAO.md](AUTOMACAO_ANDROID_ORIENTACAO.md), usando MacroDroid ou Tasker.

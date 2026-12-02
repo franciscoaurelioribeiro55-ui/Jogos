@@ -33,6 +33,7 @@ var final_boss: SolariaNPC
 var minimap: SolariaMinimap
 var rain_particles: GPUParticles3D
 var night_light: DirectionalLight3D
+var goblin_voice_players: Array[AudioStreamPlayer] = []
 
 func _ready() -> void:
 	_build_environment()
@@ -81,6 +82,12 @@ func _build_audio() -> void:
 	idle_voice = AudioStreamPlayer.new()
 	idle_voice.stream = load("res://assets/audio/idle_desistencia.wav")
 	add_child(idle_voice)
+	for audio_path in ["res://assets/audio/goblin_1_cinza.wav", "res://assets/audio/goblin_2_fundo.wav", "res://assets/audio/goblin_3_luz.wav"]:
+		var goblin_voice := AudioStreamPlayer.new()
+		goblin_voice.stream = load(audio_path)
+		goblin_voice.volume_db = -1.0
+		goblin_voice_players.append(goblin_voice)
+		add_child(goblin_voice)
 
 func mat(color: Color, roughness := 0.8, emission := Color.BLACK) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -280,7 +287,8 @@ func _build_chests() -> void:
 	pass
 
 func _build_hostiles() -> void:
-	for pos in [Vector3(5, 0.5, 14), Vector3(17, -4.0, 9), Vector3(-12, -4.0, 7)]:
+	# Inimigos fora das cavernas continuam limitados às ruínas da superfície.
+	for pos in [Vector3(5, 0.5, 14)]:
 		var enemy := SolariaNPC.new()
 		enemy.position = pos
 		add_child(enemy)
@@ -288,33 +296,47 @@ func _build_hostiles() -> void:
 		enemy.setup_level(1)
 		hostile_nodes.append(enemy)
 
-	# Duas cavernas com 24 inimigos cada, em níveis baixos para permitir evolução gradual.
+	# Cada caverna mantém mais de 20 inimigos: os 20 primeiros seguem a divisão
+	# pedida (10 ratos, 7 morcegos, 3 goblins) e quatro ratos extras dão espaço para upar.
 	for i in range(24):
-		_spawn_cave_enemy(Vector3(-22.0 + float(i % 6) * 2.2, -4.25, 3.0 + float(i / 6) * 2.6), 1, "Caverna Norte")
-		_spawn_cave_enemy(Vector3(8.0 + float(i % 6) * 2.2, -4.25, 5.0 + float(i / 6) * 2.6), 2, "Caverna Leste")
+		_spawn_cave_enemy(Vector3(-22.0 + float(i % 6) * 2.2, -4.25, 3.0 + float(i / 6) * 2.6), 1, "Caverna Norte", i)
+		_spawn_cave_enemy(Vector3(8.0 + float(i % 6) * 2.2, -4.25, 5.0 + float(i / 6) * 2.6), 2, "Caverna Leste", i)
 	final_boss = SolariaNPC.new()
 	final_boss.position = Vector3(0, -4.25, 20)
+	final_boss.cave_enemy = true
 	add_child(final_boss)
 	final_boss.setup(player, true)
 	final_boss.setup_level(10, true)
 	hostile_nodes.append(final_boss)
 
-func _spawn_cave_enemy(pos: Vector3, enemy_level: int, cave_name: String) -> void:
+func _spawn_cave_enemy(pos: Vector3, enemy_level: int, cave_name: String, index: int) -> void:
 	var enemy := SolariaNPC.new()
 	enemy.position = pos
+	enemy.cave_enemy = true
 	enemy.set_meta("cave_name", cave_name)
 	add_child(enemy)
 	enemy.setup(player, true)
 	enemy.setup_level(enemy_level)
+	var kind := "rato"
+	var line := ""
+	var audio_path := ""
+	if index >= 10 and index < 17:
+		kind = "morcego"
+	elif index >= 17 and index < 20:
+		kind = "goblin"
+		line = ["Sem cor... sem brilho... o chefe levou tudo!", "O Cristal foi pra baixo... mais fundo...", "Ele quebrou a luz... agora tudo é cinza..."][index - 17]
+		audio_path = "res://assets/audio/goblin_%d_%s.wav" % [index - 16, ["cinza", "fundo", "luz"][index - 17]]
+	enemy.configure_type(kind, line, audio_path)
 	hostile_nodes.append(enemy)
 
 func _build_underground() -> void:
 	# Duas cavernas amplas ligadas por uma galeria subterrânea.
-	box(Vector3(0, -5.2, 10), Vector3(76, 0.4, 42), Color("#26363b"))
-	box(Vector3(-24, -3.2, 10), Vector3(0.5, 4.0, 42), Color("#33494b"))
-	box(Vector3(24, -3.2, 10), Vector3(0.5, 4.0, 42), Color("#33494b"))
-	box(Vector3(0, -3.2, -3), Vector3(32, 4.0, 0.5), Color("#33494b"))
-	box(Vector3(0, -3.2, 31), Vector3(76, 4.0, 0.5), Color("#33494b"))
+	box(Vector3(0, -5.2, 10), Vector3(76, 0.4, 42), Color("#252628"))
+	box(Vector3(-24, -3.2, 10), Vector3(0.5, 4.0, 42), Color("#494b4d"))
+	box(Vector3(24, -3.2, 10), Vector3(0.5, 4.0, 42), Color("#494b4d"))
+	box(Vector3(0, -3.2, -3), Vector3(32, 4.0, 0.5), Color("#494b4d"))
+	box(Vector3(0, -3.2, 31), Vector3(76, 4.0, 0.5), Color("#494b4d"))
+	_build_cave_art()
 	_add_sign("CAVERNA NORTE\nNíveis 1-5", Vector3(-15, -2.1, 1), Color("#b5d6d1"))
 	_add_sign("CAVERNA LESTE\nNíveis 1-5", Vector3(14, -2.1, 1), Color("#b5d6d1"))
 	for p in [Vector3(-8, -4.0, 7), Vector3(0, -4.0, 14), Vector3(8, -4.0, 9)]:
@@ -322,18 +344,44 @@ func _build_underground() -> void:
 		var prism := PrismMesh.new()
 		prism.size = Vector3(1.0, 2.6, 1.0)
 		crystal.mesh = prism
-		crystal.material_override = mat(Color("#866bdb"), 0.2, Color("#6e4de0"))
+		crystal.material_override = mat(Color("#9a9a9a"), 0.2, Color("#4d4d4d"))
 		crystal.position = p
 		add_child(crystal)
 		var light := OmniLight3D.new()
 		light.position = p
-		light.light_color = Color("#8f7dff")
-		light.light_energy = 2.2
+		light.light_color = Color("#777777")
+		light.light_energy = 0.35
 		light.omni_range = 8.0
 		add_child(light)
 	portal_surface = _portal(Vector3(20, 0.5, 18), false)
 	portal_depth = _portal(Vector3(0, -4.6, 20), true)
 	_add_crystal(Vector3(0, -3.7, 18))
+
+func _build_cave_art() -> void:
+	# Entrada grande e escura na superfície: um buraco visual que aponta para o subterrâneo.
+	var pit := MeshInstance3D.new()
+	var pit_mesh := CylinderMesh.new()
+	pit_mesh.top_radius = 8.0
+	pit_mesh.bottom_radius = 6.4
+	pit_mesh.height = 0.32
+	pit.mesh = pit_mesh
+	pit.position = Vector3(20, 0.10, 18)
+	pit.material_override = mat(Color("#090a0b"), 0.95)
+	add_child(pit)
+	var rim := MeshInstance3D.new()
+	var rim_mesh := TorusMesh.new()
+	rim_mesh.inner_radius = 6.8
+	rim_mesh.outer_radius = 8.2
+	rim.mesh = rim_mesh
+	rim.position = Vector3(20, 0.22, 18)
+	rim.material_override = mat(Color("#55575a"))
+	add_child(rim)
+	for p in [Vector3(14, 0.35, 18), Vector3(26, 0.4, 18), Vector3(18, 0.35, 12), Vector3(22, 0.3, 24), Vector3(15.2, 0.28, 22.5), Vector3(24.5, 0.28, 13.5)]:
+		box(p, Vector3(1.8, 0.7, 1.1), Color("#686a6d"), false)
+	# Pedras rachadas estilizadas em preto, branco e cinza; sem cores saturadas na caverna.
+	for p in [Vector3(-18, -4.55, 5), Vector3(-13, -4.5, 12), Vector3(-5, -4.55, 18), Vector3(5, -4.5, 8), Vector3(13, -4.55, 15), Vector3(19, -4.45, 25)]:
+		var rock := box(p, Vector3(2.4, 0.8, 1.5), Color("#77797b"), false)
+		rock.rotation_degrees = Vector3(0, 27.0, -12.0)
 
 func _add_sign(text: String, pos: Vector3, color: Color) -> void:
 	box(pos + Vector3(0, -0.8, 0), Vector3(0.16, 1.6, 0.16), Color("#66432f"))
@@ -613,6 +661,22 @@ func _update_follower(delta: float) -> void:
 	if offset.length() > 2.4:
 		follower_npc.global_position += offset.normalized() * min(offset.length(), delta * 3.4)
 		follower_npc.rotation.y = lerp_angle(follower_npc.rotation.y, atan2(-offset.x, -offset.z), delta * 5.0)
+
+func is_player_in_same_layer(enemy: Node3D) -> bool:
+	if not is_instance_valid(player):
+		return false
+	var is_cave := bool(enemy.get_meta("cave_enemy", false))
+	return is_cave == in_depth
+
+func goblin_near(goblin: Node3D) -> void:
+	var line := str(goblin.get_meta("dialogue_line", ""))
+	if line == "":
+		return
+	dialogue.text = "Goblin desbotado: %s" % line
+	var path := str(goblin.get_meta("dialogue_audio", ""))
+	var index := ["res://assets/audio/goblin_1_cinza.wav", "res://assets/audio/goblin_2_fundo.wav", "res://assets/audio/goblin_3_luz.wav"].find(path)
+	if index >= 0 and index < goblin_voice_players.size():
+		goblin_voice_players[index].play()
 
 func play_idle_voice() -> void:
 	idle_voice.play()
