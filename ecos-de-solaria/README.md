@@ -45,13 +45,13 @@ Abra a pasta no Godot 4.7.2 e execute `main.tscn`. Teclado: WASD ou setas para m
 
 ## Exportar Android
 
-O preset **Android** já está em `export_presets.cfg`. A automação em `.github/workflows/ecos-solaria-android-release.yml` exporta o APK debug instalável e publica o artefato na aba **Releases** quando uma tag `ecos-solaria-v*` é criada.
+O preset **Android** já está em `export_presets.cfg`. A automação em `.github/workflows/ecos-solaria-android-release.yml` cria uma assinatura temporária, exporta um APK **Release** instalável e publica o artefato na aba **Releases** quando uma tag `ecos-solaria-v*` é criada.
 
 ```bash
 godot --headless --path . --export-debug Android builds/EcosDeSolaria.apk
 ```
 
-O APK de protótipo usa assinatura debug. Para publicação na Google Play, configure um keystore privado de distribuição nos Secrets do GitHub.
+O comando local acima continua sendo um APK de teste com assinatura debug. A Release do GitHub usa exportação Release com keystore temporário; para publicação na Google Play e atualizações futuras do mesmo pacote, configure um keystore privado permanente nos Secrets do GitHub.
 
 ## Orientação automática no celular
 
