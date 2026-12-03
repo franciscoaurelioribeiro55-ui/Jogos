@@ -20,8 +20,11 @@ var sword_sound: AudioStreamPlayer
 var look_touch_id := -1
 var last_look_position := Vector2.ZERO
 var virtual_move := Vector2.ZERO
-var power_cooldowns := [0.0, 0.0, 0.0]
+var power_cooldowns := [0.0, 0.0]
 var speed_boost_timer := 0.0
+var run_timer := 0.0
+var run_cooldown := 0.0
+var run_active := false
 var max_health := 700
 var health := 700
 var sword_ready_position := Vector3(0.62, 1.18, -0.06)
@@ -45,7 +48,7 @@ func _ready() -> void:
 	_build_visual()
 	_build_camera()
 	_build_audio()
-	set_physics_process(false)
+	set_physics_process(true)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -196,6 +199,7 @@ func _build_camera() -> void:
 	spring_arm.name = "SpringArm3D"
 	spring_arm.spring_length = 3.15
 	spring_arm.margin = 0.30
+	spring_arm.collision_mask = 1
 	spring_arm.rotation = Vector3(pitch, yaw, 0)
 	add_child(spring_arm)
 	camera = Camera3D.new()
@@ -234,18 +238,31 @@ func set_touch(action: String, pressed: bool) -> void:
 		use_power(1)
 	elif action == "power2" and pressed:
 		use_power(2)
-	elif action == "power3" and pressed:
-		use_power(3)
 	elif action == "attack" and pressed:
 		attack()
+	elif action == "run" and pressed:
+		toggle_run()
 
 func set_virtual_move(value: Vector2) -> void:
 	virtual_move = value
 
 func look(delta: Vector2) -> void:
 	yaw -= delta.x * 0.006
-	pitch = clamp(pitch - delta.y * 0.004, -0.58, 0.04)
+	# Limite firme: a câmera nunca aponta para baixo do horizonte do terreno.
+	pitch = clamp(pitch - delta.y * 0.004, -0.34, 0.20)
 	spring_arm.rotation = Vector3(pitch, yaw, 0)
+	if camera and camera.global_position.y < 0.72:
+		camera.global_position.y = 0.72
+
+func toggle_run() -> void:
+	if run_cooldown > 0.0:
+		dialogue_feedback("Aguarde %.0f segundos para correr novamente." % run_cooldown)
+		return
+	if run_active:
+		return
+	run_active = true
+	run_timer = 12.0
+	dialogue_feedback("Corrida ativada por 12 segundos.")
 
 func _physics_process(delta: float) -> void:
 	animation_time += delta
@@ -253,6 +270,13 @@ func _physics_process(delta: float) -> void:
 	attack_cooldown = max(attack_cooldown - delta, 0.0)
 	for i in range(power_cooldowns.size()): power_cooldowns[i] = max(power_cooldowns[i] - delta, 0.0)
 	speed_boost_timer = max(speed_boost_timer - delta, 0.0)
+	if run_active:
+		run_timer = max(run_timer - delta, 0.0)
+		if run_timer <= 0.0:
+			run_active = false
+			run_cooldown = 30.0
+	if run_cooldown > 0.0:
+		run_cooldown = max(run_cooldown - delta, 0.0)
 	var x := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 	var z := float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
 	x += virtual_move.x
@@ -272,7 +296,7 @@ func _physics_process(delta: float) -> void:
 			if get_parent().has_method("play_idle_voice"):
 				get_parent().play_idle_voice()
 	var basis := Basis(Vector3.UP, yaw)
-	var current_speed := speed * (1.8 if speed_boost_timer > 0.0 else 1.0)
+	var current_speed := speed * (2.35 if run_active else (1.8 if speed_boost_timer > 0.0 else 1.0))
 	var desired := (basis * Vector3(direction.x, 0, direction.z)) * current_speed
 	velocity.x = move_toward(velocity.x, desired.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, desired.z, acceleration * delta)
@@ -286,20 +310,21 @@ func _physics_process(delta: float) -> void:
 		backpack.position.y = 1.05 + sin(Time.get_ticks_msec() * 0.018) * 0.035
 	else:
 		backpack.rotation.z = lerp(backpack.rotation.z, 0.0, delta * 5.0)
-		var moving := direction.length() > 0.05
-		var running := moving and current_speed > speed * 1.12
-		_animate_body(moving, running, delta)
+	var moving := direction.length() > 0.05
+	var running := moving and (run_active or current_speed > speed * 1.12)
+	_animate_body(moving, running, delta)
 	# A cabeça acompanha suavemente o rumo da câmera, sem girar o tronco inteiro.
 	if head_node:
 		head_node.rotation.y = lerp_angle(head_node.rotation.y, clamp(yaw - visual.rotation.y, -0.9, 0.9), delta * 7.0)
 		head_node.rotation.x = lerp(head_node.rotation.x, clamp(pitch * 0.65, -0.5, 0.35), delta * 7.0)
 	if Input.is_key_pressed(KEY_1): use_power(1)
 	if Input.is_key_pressed(KEY_2): use_power(2)
-	if Input.is_key_pressed(KEY_3): use_power(3)
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and attack_cooldown <= 0.0:
 		attack()
 	move_and_slide()
-	global_position.y = max(global_position.y, -5.0)
+	global_position.y = max(global_position.y, 0.62)
+	if camera and camera.global_position.y < 0.72:
+		camera.global_position.y = 0.72
 
 func attack() -> void:
 	attack_cooldown = 0.48
@@ -369,7 +394,7 @@ func take_damage(amount: int) -> void:
 		dialogue_feedback("Você caiu, mas a luz de Solária o trouxe de volta.")
 
 func use_power(which: int) -> void:
-	if which < 1 or which > 3 or power_cooldowns[which - 1] > 0.0: return
+	if which < 1 or which > 2 or power_cooldowns[which - 1] > 0.0: return
 	power_cooldowns[which - 1] = [2.5, 8.0, 12.0][which - 1]
 	if which == 1:
 		# Dash cortador: avanço rápido acompanhado do golpe da espada.
@@ -385,9 +410,7 @@ func use_power(which: int) -> void:
 		power_cooldowns[which - 1] = 365.0
 		dialogue_feedback("Velocidade solar ativada por 6 minutos!")
 	else:
-		# Névoa: o mundo principal atordoa as criaturas e reproduz a voz debochada.
-		if get_parent().has_method("activate_mist"):
-			get_parent().activate_mist()
+		return
 
 func dialogue_feedback(text: String) -> void:
 	var world := get_parent()

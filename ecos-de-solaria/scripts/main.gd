@@ -35,16 +35,15 @@ var rain_particles: GPUParticles3D
 var night_light: DirectionalLight3D
 var goblin_voice_players: Array[AudioStreamPlayer] = []
 var foliage_nodes: Array[Node3D] = []
+var donkey: Node3D
 
 func _ready() -> void:
 	_build_environment()
 	_build_world()
 	_build_player()
 	_build_ui()
-	_build_audio()
-	_build_hostiles()
 	_build_chests()
-	_build_night_rain()
+	intro_open = false
 
 func _tone(freq: float, duration: float) -> AudioStreamWAV:
 	var rate := 22050
@@ -62,33 +61,8 @@ func _tone(freq: float, duration: float) -> AudioStreamWAV:
 	return wav
 
 func _build_audio() -> void:
-	voice_sound = AudioStreamPlayer.new()
-	voice_sound.stream = _tone(330.0, 0.08)
-	add_child(voice_sound)
-	prologue_audio = AudioStreamPlayer.new()
-	prologue_audio.stream = load("res://assets/audio/prologo.wav")
-	add_child(prologue_audio)
-	background_music = AudioStreamPlayer.new()
-	background_music.stream = load("res://assets/audio/solaria_flauta.mp3")
-	background_music.autoplay = true
-	background_music.volume_db = -12.0
-	background_music.finished.connect(func(): background_music.play())
-	add_child(background_music)
-	npc_female_voice = AudioStreamPlayer.new()
-	npc_female_voice.stream = load("res://assets/audio/npc_mulher_vila.wav")
-	add_child(npc_female_voice)
-	mist_voice = AudioStreamPlayer.new()
-	mist_voice.stream = load("res://assets/audio/poder_nevoa_voz.wav")
-	add_child(mist_voice)
-	idle_voice = AudioStreamPlayer.new()
-	idle_voice.stream = load("res://assets/audio/idle_desistencia.wav")
-	add_child(idle_voice)
-	for audio_path in ["res://assets/audio/goblin_1_cinza.wav", "res://assets/audio/goblin_2_fundo.wav", "res://assets/audio/goblin_3_luz.wav"]:
-		var goblin_voice := AudioStreamPlayer.new()
-		goblin_voice.stream = load(audio_path)
-		goblin_voice.volume_db = -1.0
-		goblin_voice_players.append(goblin_voice)
-		add_child(goblin_voice)
+	# O deserto atual não usa narração, música, vozes ou sons de inimigos.
+	pass
 
 func mat(color: Color, roughness := 0.8, emission := Color.BLACK, metallic := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -127,23 +101,23 @@ func _build_environment() -> void:
 	fog_environment = e
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("#08111f")
-	sky_material.sky_horizon_color = Color("#8aa0b4")
-	sky_material.ground_bottom_color = Color("#11151b")
-	sky_material.ground_horizon_color = Color("#5b6871")
+	sky_material.sky_top_color = Color("#5d82aa")
+	sky_material.sky_horizon_color = Color("#e5b978")
+	sky_material.ground_bottom_color = Color("#a86f43")
+	sky_material.ground_horizon_color = Color("#d49a5d")
 	sky_material.sun_angle_max = 18.0
 	sky_material.sun_curve = 0.08
 	sky.sky_material = sky_material
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("#9aafc4")
-	e.ambient_light_energy = 0.52
+	e.ambient_light_color = Color("#f5c98d")
+	e.ambient_light_energy = 0.75
 	e.glow_enabled = true
 	e.glow_intensity = 0.22
 	e.fog_enabled = true
-	e.fog_light_color = Color("#6d7b85")
-	e.fog_density = 0.006
+	e.fog_light_color = Color("#d8a36d")
+	e.fog_density = 0.0025
 	e.fog_height = 2.2
 	e.fog_height_density = 0.045
 	e.fog_sky_affect = 0.28
@@ -151,9 +125,9 @@ func _build_environment() -> void:
 	env.environment = e
 	add_child(env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_color = Color("#b7c8dc")
-	sun.light_energy = 0.78
+	sun.rotation_degrees = Vector3(-52, -28, 0)
+	sun.light_color = Color("#ffe0a8")
+	sun.light_energy = 1.05
 	night_light = sun
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 125.0
@@ -193,29 +167,47 @@ func _build_night_rain() -> void:
 	add_child(rain_particles)
 
 func _build_world() -> void:
-	# Ilha ampliada, com materiais molhados e arquitetura de vila cinematográfica.
-	box(Vector3(0, -0.3, 0), Vector3(112, 0.5, 112), Color("#304b3e"))
-	box(Vector3(0, -0.02, 0), Vector3(96, 0.12, 96), Color("#6f765f"), false)
-	_house(Vector3(-8, 0.0, -7), Color("#a78d70"), Color("#3c3331"))
-	_house(Vector3(-2, 0.0, -9), Color("#947d68"), Color("#51423b"))
-	_house(Vector3(-7, 0.0, -1), Color("#b09675"), Color("#403b3a"))
-	for p in [Vector3(8, 1.8, 7), Vector3(12, 2.4, 4), Vector3(8, 1.2, 12), Vector3(14, 1.1, 11), Vector3(19, 1.0, 4)]:
-		box(p, Vector3(2.0, 3.6, 1.0), Color("#777a78"))
-		box(p + Vector3(1.2, 0.5, 0), Vector3(0.7, 1.0, 2.5), Color("#4f5e5d"))
-	box(Vector3(0, 0.08, -2), Vector3(3.2, 0.16, 48), Color("#8c8069"), false)
-	box(Vector3(-4, 0.13, -2), Vector3(30, 0.16, 2.7), Color("#857862"), false)
-	_add_ground_details()
-	for p in [Vector3(-23, 1.9, 10), Vector3(-20, 1.9, 17), Vector3(-24, 1.9, -10), Vector3(24, 1.9, -10), Vector3(24, 1.9, 20), Vector3(3, 1.9, 25), Vector3(-27, 1.9, 0), Vector3(22, 1.9, 12), Vector3(-15, 1.6, -19), Vector3(17, 1.7, -18)]:
-		_tree(p)
-	_add_npc(Vector3(-4, 0.5, -4), "Mira, a guardiã", "O cristal dorme sob as ruínas. Toque o alaúde e desperte a luz.")
-	_add_npc(Vector3(10, 0.5, 8), "Téo, o cartógrafo", "A vila é segura, mas as pedras antigas ainda guardam ecos.")
-	follower_npc = _add_female_npc(Vector3(-10, 0.5, -8))
-	for chest_pos in [Vector3(-15, 0.35, -5), Vector3(7, 0.35, -8), Vector3(15, 0.35, 15), Vector3(-9, -4.35, 14), Vector3(9, -4.35, 17)]:
+	# Mundo aberto de areia: uma área ampla e plana, sem vila, história ou NPCs.
+	box(Vector3(0, -0.3, 0), Vector3(220, 0.5, 220), Color("#9b633c"))
+	box(Vector3(0, -0.02, 0), Vector3(210, 0.12, 210), Color("#d9a15d"), false)
+	for p in [Vector3(-72, 0.08, -62), Vector3(-42, 0.08, 48), Vector3(25, 0.08, -78), Vector3(70, 0.08, 55), Vector3(0, 0.08, 0)]:
+		var dune := box(p, Vector3(24, 0.16, 5), Color("#e4b56d"), false)
+		dune.rotation_degrees.y = -12.0
+	for p in [Vector3(-88, 0.0, -72), Vector3(-70, 0.0, -20), Vector3(-54, 0.0, 42), Vector3(-22, 0.0, -64), Vector3(5, 0.0, -35), Vector3(30, 0.0, 72), Vector3(56, 0.0, -48), Vector3(78, 0.0, 10), Vector3(88, 0.0, 70), Vector3(12, 0.0, 36), Vector3(-82, 0.0, 65), Vector3(64, 0.0, 42), Vector3(-6, 0.0, 82), Vector3(42, 0.0, 84), Vector3(-42, 0.0, -84)]:
+		_cactus(p)
+	for chest_pos in [Vector3(-15, 0.35, -5), Vector3(32, 0.35, -28), Vector3(67, 0.35, 22), Vector3(-54, 0.35, 38), Vector3(18, 0.35, 55)]:
 		_add_chest(chest_pos)
-	_add_sign("VILA DE SOLÁRIA\nInício", Vector3(0, 1.1, -14), Color("#f4d28c"))
-	_add_sign("RUÍNAS ANTIGAS\nCriaturas das sombras", Vector3(0, 1.1, 3), Color("#c9d8d2"))
-	_add_sign("SUBTERRÂNEO\nCristal do Sol", Vector3(0, -3.0, 15), Color("#8ff5ea"))
 	_build_underground()
+
+func _cactus(pos: Vector3) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	add_child(root)
+	var trunk := CylinderMesh.new()
+	trunk.top_radius = 0.28
+	trunk.bottom_radius = 0.38
+	trunk.height = 2.8
+	var body := _mesh_world(trunk, Color("#4f754b"), root, Vector3(0, 1.4, 0))
+	var arm_mesh := CylinderMesh.new()
+	arm_mesh.top_radius = 0.16
+	arm_mesh.bottom_radius = 0.22
+	arm_mesh.height = 1.25
+	for side in [-1.0, 1.0]:
+		var arm := _mesh_world(arm_mesh, Color("#5d8650"), root, Vector3(0.48 * side, 1.35 + (0.25 if side > 0 else 0.0), 0))
+		arm.rotation_degrees.z = -58.0 * side
+	var flower := SphereMesh.new()
+	flower.radius = 0.18
+	flower.height = 0.25
+	_mesh_world(flower, Color("#e9bd63"), root, Vector3(0, 2.9, 0))
+	foliage_nodes.append(root)
+
+func _mesh_world(mesh: Mesh, color: Color, parent: Node3D, pos: Vector3) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = mat(color)
+	node.position = pos
+	parent.add_child(node)
+	return node
 
 func _house(pos: Vector3, wall_color: Color, roof_color: Color) -> void:
 	box(pos + Vector3(0, 1.0, 0), Vector3(4.5, 2.0, 4.0), wall_color)
@@ -391,27 +383,8 @@ func _build_chests() -> void:
 	pass
 
 func _build_hostiles() -> void:
-	# Inimigos fora das cavernas continuam limitados às ruínas da superfície.
-	for pos in [Vector3(5, 0.5, 14)]:
-		var enemy := SolariaNPC.new()
-		enemy.position = pos
-		add_child(enemy)
-		enemy.setup(player, true)
-		enemy.setup_level(1)
-		hostile_nodes.append(enemy)
-
-	# Cada caverna mantém mais de 20 inimigos: os 20 primeiros seguem a divisão
-	# pedida (10 ratos, 7 morcegos, 3 goblins) e quatro ratos extras dão espaço para upar.
-	for i in range(24):
-		_spawn_cave_enemy(Vector3(-22.0 + float(i % 6) * 2.2, -4.25, 3.0 + float(i / 6) * 2.6), 1, "Caverna Norte", i)
-		_spawn_cave_enemy(Vector3(8.0 + float(i % 6) * 2.2, -4.25, 5.0 + float(i / 6) * 2.6), 2, "Caverna Leste", i)
-	final_boss = SolariaNPC.new()
-	final_boss.position = Vector3(0, -4.25, 20)
-	final_boss.cave_enemy = true
-	add_child(final_boss)
-	final_boss.setup(player, true)
-	final_boss.setup_level(10, true)
-	hostile_nodes.append(final_boss)
+	# O novo modo é exploração livre e pacífica: não há inimigos hostis nem dano.
+	pass
 
 func _spawn_cave_enemy(pos: Vector3, enemy_level: int, cave_name: String, index: int) -> void:
 	var enemy := SolariaNPC.new()
@@ -548,6 +521,50 @@ func _build_player() -> void:
 	player = SolariaPlayer.new()
 	player.position = Vector3(0, 0.7, 5)
 	add_child(player)
+	_build_donkey()
+
+func _build_donkey() -> void:
+	donkey = Node3D.new()
+	donkey.name = "JumentoCompanheiro"
+	donkey.position = player.position + Vector3(-2.0, 0.0, 1.4)
+	add_child(donkey)
+	var body := CapsuleMesh.new()
+	body.radius = 0.48
+	body.height = 1.45
+	_mesh_world(body, Color("#75665b"), donkey, Vector3(0, 1.05, 0))
+	var neck := CapsuleMesh.new()
+	neck.radius = 0.29
+	neck.height = 1.05
+	var neck_node := _mesh_world(neck, Color("#817268"), donkey, Vector3(0, 1.7, -0.38))
+	neck_node.rotation_degrees.x = -20.0
+	var head := BoxMesh.new()
+	head.size = Vector3(0.58, 0.58, 0.85)
+	_mesh_world(head, Color("#8a786c"), donkey, Vector3(0, 2.25, -0.72))
+	var muzzle := BoxMesh.new()
+	muzzle.size = Vector3(0.42, 0.30, 0.38)
+	_mesh_world(muzzle, Color("#9e8a7b"), donkey, Vector3(0, 2.12, -1.18))
+	var ear := CapsuleMesh.new()
+	ear.radius = 0.10
+	ear.height = 0.52
+	for side in [-1.0, 1.0]:
+		var ear_node := _mesh_world(ear, Color("#66564f"), donkey, Vector3(0.19 * side, 2.7, -0.66))
+		ear_node.rotation_degrees.z = -12.0 * side
+	var leg := CapsuleMesh.new()
+	leg.radius = 0.13
+	leg.height = 1.15
+	for side in [-1.0, 1.0]:
+		for fore in [-1.0, 1.0]:
+			_mesh_world(leg, Color("#62544d"), donkey, Vector3(0.30 * side, 0.48, 0.32 * fore))
+	var tail := CapsuleMesh.new()
+	tail.radius = 0.08
+	tail.height = 0.8
+	var tail_node := _mesh_world(tail, Color("#332d2b"), donkey, Vector3(0, 1.25, 0.78))
+	tail_node.rotation_degrees.x = -25.0
+	var eye := SphereMesh.new()
+	eye.radius = 0.055
+	eye.height = 0.11
+	_mesh_world(eye, Color("#181615"), donkey, Vector3(-0.20, 2.35, -1.10))
+	_mesh_world(eye, Color("#181615"), donkey, Vector3(0.20, 2.35, -1.10))
 
 func _label(text: String, pos: Vector2, size: int, color: Color) -> Label:
 	var l := Label.new()
@@ -579,7 +596,7 @@ func _build_ui() -> void:
 	top.size = Vector2(1280, 78)
 	touch_layer.add_child(top)
 	_label("ECOS DE SOLÁRIA", Vector2(28, 14), 27, Color("#f4d28c"))
-	objective = _label("Explore a vila e encontre as ruínas", Vector2(34, 48), 15, Color("#d5ebe4"))
+	objective = _label("DESERTO ABERTO • JUMENTO COMPANHEIRO", Vector2(34, 48), 15, Color("#d5ebe4"))
 	var status := _label("OURO: 0   EVOLUÇÃO: 0/%d" % portal_requirement, Vector2(850, 18), 17, Color("#ffe49a"))
 	status.name = "Status"
 	minimap = SolariaMinimap.new()
@@ -602,9 +619,14 @@ func _build_ui() -> void:
 	jump_button.tooltip_text = "Pular"
 	var attack_button := _button("ESPADA", Vector2(1140, 600), Vector2(118, 58), "attack")
 	attack_button.tooltip_text = "Atacar"
-	_button("DASH", Vector2(860, 535), Vector2(105, 52), "power1")
-	_button("RÁPIDO", Vector2(860, 598), Vector2(105, 52), "power2")
-	_button("NÉVOA", Vector2(860, 661), Vector2(105, 52), "power3")
+	_button("CORRER", Vector2(860, 535), Vector2(105, 52), "run")
+	var fullscreen := Button.new()
+	fullscreen.text = "TELA CHEIA"
+	fullscreen.position = Vector2(968, 200)
+	fullscreen.size = Vector2(240, 44)
+	fullscreen.add_theme_font_size_override("font_size", 16)
+	fullscreen.pressed.connect(toggle_fullscreen)
+	touch_layer.add_child(fullscreen)
 	var lute := Button.new()
 	lute.text = "INTERAGIR"
 	lute.position = Vector2(968, 92)
@@ -619,7 +641,7 @@ func _build_ui() -> void:
 	portal_button.add_theme_font_size_override("font_size", 16)
 	portal_button.pressed.connect(_use_portal)
 	touch_layer.add_child(portal_button)
-	_build_intro()
+	# Sem prólogo, história ou tela de introdução: o jogador começa direto no deserto.
 
 func _build_intro() -> void:
 	intro_panel = Panel.new()
@@ -645,8 +667,7 @@ func _start_game() -> void:
 	intro_open = false
 	intro_panel.hide()
 	player.set_physics_process(true)
-	prologue_audio.play()
-	objective.text = "Encontre as ruínas e siga para o cristal"
+	objective.text = "Explore o deserto aberto"
 
 func _use_lute() -> void:
 	if intro_open: return
@@ -712,6 +733,7 @@ func _process(delta: float) -> void:
 			foliage.rotation.y = sin(world_time * 0.55 + float(index)) * 0.012
 	if intro_open:
 		return
+	_update_donkey(delta)
 	_update_follower(delta)
 	var near := _nearest_interactable()
 	_update_status()
@@ -727,6 +749,31 @@ func _process(delta: float) -> void:
 		prompt.text = "Portal bloqueado: abra %d baús para evoluir" % portal_requirement
 	else:
 		prompt.text = "Arraste a tela para olhar para os lados"
+
+func _update_donkey(delta: float) -> void:
+	if donkey == null or player == null:
+		return
+	var target := player.global_position - player.global_transform.basis.z * 1.8 + player.global_transform.basis.x * -1.5
+	target.y = 0.05
+	donkey.global_position = donkey.global_position.lerp(target, delta * 2.2)
+	var travel := target - donkey.global_position
+	travel.y = 0.0
+	if travel.length() > 0.08:
+		donkey.rotation.y = lerp_angle(donkey.rotation.y, atan2(-travel.x, -travel.z), delta * 4.0)
+		var stride := sin(world_time * (10.0 if player.run_active else 6.0))
+		for index in range(4):
+			var leg := donkey.get_child(6 + index) as MeshInstance3D
+			if leg:
+				leg.rotation.x = stride * (0.28 if index % 2 == 0 else -0.28)
+
+func toggle_fullscreen() -> void:
+	var mode := DisplayServer.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		dialogue.text = "Tela cheia desativada."
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		dialogue.text = "Tela cheia ativada."
 
 func _update_status() -> void:
 	var status := touch_layer.get_node_or_null("Status") as Label
