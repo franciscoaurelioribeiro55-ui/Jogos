@@ -14,7 +14,7 @@ O projeto inclui a configuração base para Android arm64-v8a. O APK de testes �
 
 Não são usados assets comerciais ou downloads externos.
 
-## Sistemas da versão 2.1.0
+## Sistemas da versão 2.1.1
 
 A versão inclui tudo da 1.2.0 e acrescenta:
 
