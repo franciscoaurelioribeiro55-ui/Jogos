@@ -31,6 +31,10 @@ var right_arm: Node3D
 var left_leg: Node3D
 var right_leg: Node3D
 var torso_node: Node3D
+var hips_node: Node3D
+var neck_node: Node3D
+var left_boot: Node3D
+var right_boot: Node3D
 var animation_time := 0.0
 var attack_anim_timer := 0.0
 var idle_timer := 0.0
@@ -69,6 +73,7 @@ func _mat(color: Color, metallic := 0.0, roughness := 0.72) -> StandardMaterial3
 	m.albedo_color = color
 	m.metallic = metallic
 	m.roughness = roughness
+	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	return m
 
 func _mesh(mesh: Mesh, color: Color, parent: Node3D, pos := Vector3.ZERO, metallic := 0.0) -> MeshInstance3D:
@@ -81,39 +86,82 @@ func _mesh(mesh: Mesh, color: Color, parent: Node3D, pos := Vector3.ZERO, metall
 
 func _build_visual() -> void:
 	visual = Node3D.new()
-	visual.name = "AventureiroRobusto"
-	visual.scale = Vector3(0.82, 0.82, 0.82)
+	visual.name = "AventureiroHumanoOriginal"
+	visual.scale = Vector3(0.88, 0.88, 0.88)
 	add_child(visual)
+	var hips := CapsuleMesh.new()
+	hips.radius = 0.38
+	hips.height = 0.42
+	hips_node = _mesh(hips, Color("#594536"), visual, Vector3(0, 0.70, 0))
 	var torso := CapsuleMesh.new()
-	torso.radius = 0.43
-	torso.height = 1.15
-	torso_node = _mesh(torso, Color("#2f8a67"), visual, Vector3(0, 1.1, 0))
+	torso.radius = 0.42
+	torso.height = 1.18
+	torso_node = _mesh(torso, Color("#4d806e"), visual, Vector3(0, 1.22, 0))
 	var shoulder := BoxMesh.new()
-	shoulder.size = Vector3(1.02, 0.32, 0.55)
-	_mesh(shoulder, Color("#3b9a72"), visual, Vector3(0, 1.45, 0))
+	shoulder.size = Vector3(1.08, 0.28, 0.56)
+	_mesh(shoulder, Color("#5d927d"), visual, Vector3(0, 1.53, 0))
+	var belt := TorusMesh.new()
+	belt.inner_radius = 0.34
+	belt.outer_radius = 0.39
+	belt.rings = 12
+	belt.ring_segments = 18
+	var belt_node := _mesh(belt, Color("#35251f"), visual, Vector3(0, 0.82, 0))
+	belt_node.rotation_degrees.x = 90.0
 	head_node = Node3D.new()
 	head_node.name = "CabecaAcompanhaCamera"
-	head_node.position = Vector3(0, 1.92, 0)
+	head_node.position = Vector3(0, 2.10, 0)
 	visual.add_child(head_node)
 	var head := SphereMesh.new()
-	head.radius = 0.36
-	head.height = 0.72
-	_mesh(head, Color("#d9a67c"), head_node)
+	head.radius = 0.37
+	head.height = 0.74
+	var head_mesh := _mesh(head, Color("#bd876c"), head_node)
+	head_mesh.scale = Vector3(0.96, 1.06, 0.94)
+	var neck := CylinderMesh.new()
+	neck.top_radius = 0.14
+	neck.bottom_radius = 0.17
+	neck.height = 0.28
+	neck_node = _mesh(neck, Color("#a96f59"), visual, Vector3(0, 1.78, 0))
 	var leg := CapsuleMesh.new()
-	leg.radius = 0.13
-	leg.height = 0.82
-	left_leg = _mesh(leg, Color("#354b60"), visual, Vector3(-0.22, 0.36, 0))
-	right_leg = _mesh(leg, Color("#354b60"), visual, Vector3(0.22, 0.36, 0))
+	leg.radius = 0.14
+	leg.height = 0.92
+	left_leg = _mesh(leg, Color("#394b59"), visual, Vector3(-0.22, 0.38, 0))
+	right_leg = _mesh(leg, Color("#394b59"), visual, Vector3(0.22, 0.38, 0))
+	var boot := BoxMesh.new()
+	boot.size = Vector3(0.32, 0.18, 0.56)
+	left_boot = _mesh(boot, Color("#2d2421"), visual, Vector3(-0.22, 0.08, -0.08))
+	right_boot = _mesh(boot, Color("#2d2421"), visual, Vector3(0.22, 0.08, -0.08))
 	var arm := CapsuleMesh.new()
-	arm.radius = 0.13
-	arm.height = 0.82
-	left_arm = _mesh(arm, Color("#2a775a"), visual, Vector3(-0.53, 1.08, 0))
-	right_arm = _mesh(arm, Color("#2a775a"), visual, Vector3(0.53, 1.08, 0))
+	arm.radius = 0.125
+	arm.height = 0.84
+	left_arm = _mesh(arm, Color("#4d806e"), visual, Vector3(-0.55, 1.12, 0))
+	right_arm = _mesh(arm, Color("#4d806e"), visual, Vector3(0.55, 1.12, 0))
+	left_arm.rotation_degrees.z = -8.0
+	right_arm.rotation_degrees.z = 8.0
+	var hand := SphereMesh.new()
+	hand.radius = 0.14
+	hand.height = 0.28
+	_mesh(hand, Color("#bd876c"), visual, Vector3(-0.60, 0.68, 0))
+	_mesh(hand, Color("#bd876c"), visual, Vector3(0.60, 0.68, 0))
 	var eye := SphereMesh.new()
-	eye.radius = 0.05
-	eye.height = 0.1
-	_mesh(eye, Color("#102a35"), visual, Vector3(-0.13, 1.96, -0.32))
-	_mesh(eye, Color("#102a35"), visual, Vector3(0.13, 1.96, -0.32))
+	eye.radius = 0.045
+	eye.height = 0.09
+	_mesh(eye, Color("#172126"), head_node, Vector3(-0.13, 0.02, -0.34))
+	_mesh(eye, Color("#172126"), head_node, Vector3(0.13, 0.02, -0.34))
+	var nose := SphereMesh.new()
+	nose.radius = 0.045
+	nose.height = 0.09
+	_mesh(nose, Color("#a96f59"), head_node, Vector3(0, -0.03, -0.36))
+	# Chapéu de viajante original, sem copiar personagens existentes.
+	var hat_brim := CylinderMesh.new()
+	hat_brim.top_radius = 0.55
+	hat_brim.bottom_radius = 0.62
+	hat_brim.height = 0.08
+	_mesh(hat_brim, Color("#302a28"), head_node, Vector3(0, 0.42, 0))
+	var hat_crown := CylinderMesh.new()
+	hat_crown.top_radius = 0.36
+	hat_crown.bottom_radius = 0.40
+	hat_crown.height = 0.34
+	_mesh(hat_crown, Color("#403633"), head_node, Vector3(0, 0.61, 0))
 	# Bolsa atrás, com alças e balanço independente do corpo.
 	backpack = Node3D.new()
 	backpack.name = "BolsaDeViagem"
@@ -238,7 +286,9 @@ func _physics_process(delta: float) -> void:
 		backpack.position.y = 1.05 + sin(Time.get_ticks_msec() * 0.018) * 0.035
 	else:
 		backpack.rotation.z = lerp(backpack.rotation.z, 0.0, delta * 5.0)
-	_animate_body(direction.length() > 0.05, delta)
+		var moving := direction.length() > 0.05
+		var running := moving and current_speed > speed * 1.12
+		_animate_body(moving, running, delta)
 	# A cabeça acompanha suavemente o rumo da câmera, sem girar o tronco inteiro.
 	if head_node:
 		head_node.rotation.y = lerp_angle(head_node.rotation.y, clamp(yaw - visual.rotation.y, -0.9, 0.9), delta * 7.0)
@@ -282,22 +332,28 @@ func attack() -> void:
 			area.take_damage(10)
 	hit.queue_free()
 
-func _animate_body(moving: bool, delta: float) -> void:
+func _animate_body(moving: bool, running: bool, delta: float) -> void:
 	var breath := sin(animation_time * 2.2)
 	if moving:
-		var stride := sin(animation_time * 11.5)
-		left_leg.rotation.x = lerp(left_leg.rotation.x, stride * 0.48, delta * 12.0)
-		right_leg.rotation.x = lerp(right_leg.rotation.x, -stride * 0.48, delta * 12.0)
-		left_arm.rotation.x = lerp(left_arm.rotation.x, -stride * 0.28, delta * 10.0)
-		right_arm.rotation.x = lerp(right_arm.rotation.x, stride * 0.28, delta * 10.0)
-		visual.rotation.z = lerp(visual.rotation.z, sin(animation_time * 5.8) * 0.035, delta * 8.0)
-		visual.position.y = lerp(visual.position.y, abs(stride) * 0.035, delta * 10.0)
+		var stride := sin(animation_time * (10.5 if running else 7.2))
+		var leg_swing := 0.64 if running else 0.42
+		var arm_swing := 0.38 if running else 0.24
+		left_leg.rotation.x = lerp(left_leg.rotation.x, stride * leg_swing, delta * 12.0)
+		right_leg.rotation.x = lerp(right_leg.rotation.x, -stride * leg_swing, delta * 12.0)
+		left_arm.rotation.x = lerp(left_arm.rotation.x, -stride * arm_swing, delta * 10.0)
+		right_arm.rotation.x = lerp(right_arm.rotation.x, stride * arm_swing, delta * 10.0)
+		hips_node.rotation.y = lerp(hips_node.rotation.y, sin(animation_time * 5.2) * (0.045 if running else 0.025), delta * 8.0)
+		torso_node.rotation.x = lerp(torso_node.rotation.x, -0.055 if running else -0.018, delta * 7.0)
+		visual.rotation.z = lerp(visual.rotation.z, sin(animation_time * 5.8) * (0.045 if running else 0.025), delta * 8.0)
+		visual.position.y = lerp(visual.position.y, abs(stride) * (0.055 if running else 0.028), delta * 10.0)
 	else:
 		left_leg.rotation.x = lerp(left_leg.rotation.x, 0.0, delta * 7.0)
 		right_leg.rotation.x = lerp(right_leg.rotation.x, 0.0, delta * 7.0)
 		left_arm.rotation.x = lerp(left_arm.rotation.x, breath * 0.045, delta * 5.0)
 		right_arm.rotation.x = lerp(right_arm.rotation.x, -breath * 0.045, delta * 5.0)
 		torso_node.scale.y = lerp(torso_node.scale.y, 1.0 + breath * 0.018, delta * 4.0)
+		hips_node.rotation.y = lerp(hips_node.rotation.y, 0.0, delta * 5.0)
+		torso_node.rotation.x = lerp(torso_node.rotation.x, 0.0, delta * 5.0)
 		visual.rotation.z = lerp(visual.rotation.z, 0.0, delta * 5.0)
 		visual.position.y = lerp(visual.position.y, breath * 0.012, delta * 4.0)
 	if attack_anim_timer > 0.0:

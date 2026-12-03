@@ -34,6 +34,7 @@ var minimap: SolariaMinimap
 var rain_particles: GPUParticles3D
 var night_light: DirectionalLight3D
 var goblin_voice_players: Array[AudioStreamPlayer] = []
+var foliage_nodes: Array[Node3D] = []
 
 func _ready() -> void:
 	_build_environment()
@@ -89,10 +90,12 @@ func _build_audio() -> void:
 		goblin_voice_players.append(goblin_voice)
 		add_child(goblin_voice)
 
-func mat(color: Color, roughness := 0.8, emission := Color.BLACK) -> StandardMaterial3D:
+func mat(color: Color, roughness := 0.8, emission := Color.BLACK, metallic := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.roughness = roughness
+	m.metallic = metallic
+	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	if emission != Color.BLACK:
 		m.emission_enabled = true
 		m.emission = emission
@@ -122,28 +125,44 @@ func _build_environment() -> void:
 	var e := Environment.new()
 	world_environment = env
 	fog_environment = e
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("#101b32")
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color("#08111f")
+	sky_material.sky_horizon_color = Color("#8aa0b4")
+	sky_material.ground_bottom_color = Color("#11151b")
+	sky_material.ground_horizon_color = Color("#5b6871")
+	sky_material.sun_angle_max = 18.0
+	sky_material.sun_curve = 0.08
+	sky.sky_material = sky_material
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("#7186bd")
-	e.ambient_light_energy = 0.42
+	e.ambient_light_color = Color("#9aafc4")
+	e.ambient_light_energy = 0.52
 	e.glow_enabled = true
-	e.glow_intensity = 0.35
+	e.glow_intensity = 0.22
+	e.fog_enabled = true
+	e.fog_light_color = Color("#6d7b85")
+	e.fog_density = 0.006
+	e.fog_height = 2.2
+	e.fog_height_density = 0.045
+	e.fog_sky_affect = 0.28
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.environment = e
 	add_child(env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, -28, 0)
-	sun.light_color = Color("#8ca7e5")
-	sun.light_energy = 0.65
+	sun.rotation_degrees = Vector3(-48, -32, 0)
+	sun.light_color = Color("#b7c8dc")
+	sun.light_energy = 0.78
 	night_light = sun
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 100.0
+	sun.directional_shadow_max_distance = 125.0
+	sun.shadow_bias = 0.04
 	add_child(sun)
 	var fill := OmniLight3D.new()
-	fill.position = Vector3(0, 7, 0)
-	fill.light_color = Color("#78c5c2")
-	fill.light_energy = 1.4
+	fill.position = Vector3(-2, 8, -4)
+	fill.light_color = Color("#9fc7c8")
+	fill.light_energy = 0.72
 	fill.omni_range = 20.0
 	add_child(fill)
 
@@ -174,18 +193,19 @@ func _build_night_rain() -> void:
 	add_child(rain_particles)
 
 func _build_world() -> void:
-	# Ilha ampliada, com uma plataforma de acesso e um setor subterrâneo.
-	box(Vector3(0, -0.3, 0), Vector3(112, 0.5, 112), Color("#426d55"))
-	box(Vector3(0, -0.02, 0), Vector3(96, 0.12, 96), Color("#a8a16f"), false)
-	for p in [Vector3(-8, 1.5, -7), Vector3(-2, 1.5, -9), Vector3(-7, 1.5, -1)]:
-		box(p, Vector3(4.2, 3.0, 3.6), Color("#d7b27b"))
-		box(p + Vector3(0, 2.3, 0), Vector3(4.8, 0.35, 4.2), Color("#7d463c"), false)
+	# Ilha ampliada, com materiais molhados e arquitetura de vila cinematográfica.
+	box(Vector3(0, -0.3, 0), Vector3(112, 0.5, 112), Color("#304b3e"))
+	box(Vector3(0, -0.02, 0), Vector3(96, 0.12, 96), Color("#6f765f"), false)
+	_house(Vector3(-8, 0.0, -7), Color("#a78d70"), Color("#3c3331"))
+	_house(Vector3(-2, 0.0, -9), Color("#947d68"), Color("#51423b"))
+	_house(Vector3(-7, 0.0, -1), Color("#b09675"), Color("#403b3a"))
 	for p in [Vector3(8, 1.8, 7), Vector3(12, 2.4, 4), Vector3(8, 1.2, 12), Vector3(14, 1.1, 11), Vector3(19, 1.0, 4)]:
-		box(p, Vector3(2.0, 3.6, 1.0), Color("#8d9690"))
-		box(p + Vector3(1.2, 0.5, 0), Vector3(0.7, 1.0, 2.5), Color("#687d79"))
-	box(Vector3(0, 0.08, -2), Vector3(3.2, 0.16, 48), Color("#c9b983"), false)
-	box(Vector3(-4, 0.13, -2), Vector3(30, 0.16, 2.7), Color("#c9b983"), false)
-	for p in [Vector3(-23, 1.9, 10), Vector3(-20, 1.9, 17), Vector3(-24, 1.9, -10), Vector3(24, 1.9, -10), Vector3(24, 1.9, 20), Vector3(3, 1.9, 25), Vector3(-27, 1.9, 0), Vector3(22, 1.9, 12)]:
+		box(p, Vector3(2.0, 3.6, 1.0), Color("#777a78"))
+		box(p + Vector3(1.2, 0.5, 0), Vector3(0.7, 1.0, 2.5), Color("#4f5e5d"))
+	box(Vector3(0, 0.08, -2), Vector3(3.2, 0.16, 48), Color("#8c8069"), false)
+	box(Vector3(-4, 0.13, -2), Vector3(30, 0.16, 2.7), Color("#857862"), false)
+	_add_ground_details()
+	for p in [Vector3(-23, 1.9, 10), Vector3(-20, 1.9, 17), Vector3(-24, 1.9, -10), Vector3(24, 1.9, -10), Vector3(24, 1.9, 20), Vector3(3, 1.9, 25), Vector3(-27, 1.9, 0), Vector3(22, 1.9, 12), Vector3(-15, 1.6, -19), Vector3(17, 1.7, -18)]:
 		_tree(p)
 	_add_npc(Vector3(-4, 0.5, -4), "Mira, a guardiã", "O cristal dorme sob as ruínas. Toque o alaúde e desperte a luz.")
 	_add_npc(Vector3(10, 0.5, 8), "Téo, o cartógrafo", "A vila é segura, mas as pedras antigas ainda guardam ecos.")
@@ -197,16 +217,65 @@ func _build_world() -> void:
 	_add_sign("SUBTERRÂNEO\nCristal do Sol", Vector3(0, -3.0, 15), Color("#8ff5ea"))
 	_build_underground()
 
+func _house(pos: Vector3, wall_color: Color, roof_color: Color) -> void:
+	box(pos + Vector3(0, 1.0, 0), Vector3(4.5, 2.0, 4.0), wall_color)
+	var roof_a := box(pos + Vector3(-1.0, 2.15, 0), Vector3(2.7, 0.28, 4.5), roof_color, false)
+	var roof_b := box(pos + Vector3(1.0, 2.15, 0), Vector3(2.7, 0.28, 4.5), roof_color, false)
+	roof_a.rotation_degrees.z = 26.0
+	roof_b.rotation_degrees.z = -26.0
+	box(pos + Vector3(0, 0.76, -2.06), Vector3(0.82, 1.55, 0.10), Color("#4b3029"), false)
+	box(pos + Vector3(-1.30, 1.22, -2.08), Vector3(0.72, 0.62, 0.08), Color("#9ec2c2"), false)
+	box(pos + Vector3(1.30, 1.22, -2.08), Vector3(0.72, 0.62, 0.08), Color("#9ec2c2"), false)
+	var lamp := OmniLight3D.new()
+	lamp.position = pos + Vector3(0, 1.55, -2.22)
+	lamp.light_color = Color("#ffd38a")
+	lamp.light_energy = 1.15
+	lamp.omni_range = 6.0
+	add_child(lamp)
+	var lamp_mesh := MeshInstance3D.new()
+	var lamp_sphere := SphereMesh.new()
+	lamp_sphere.radius = 0.10
+	lamp_sphere.height = 0.20
+	lamp_mesh.mesh = lamp_sphere
+	lamp_mesh.material_override = mat(Color("#ffd98f"), 0.25, Color("#ffb84d"))
+	lamp_mesh.position = lamp.position
+	add_child(lamp_mesh)
+
+func _add_ground_details() -> void:
+	for p in [Vector3(-14, 0.075, 4), Vector3(11, 0.078, -4), Vector3(19, 0.08, -7), Vector3(-2, 0.078, 18)]:
+		var puddle := box(p, Vector3(2.4, 0.025, 0.9), Color("#3c5960"), false)
+		puddle.rotation_degrees.y = 18.0
+	for p in [Vector3(-16, 0.08, -4), Vector3(4, 0.08, -14), Vector3(17, 0.08, 7), Vector3(-10, 0.08, 13)]:
+		var grass_root := Node3D.new()
+		grass_root.position = p
+		add_child(grass_root)
+		for side in [-1.0, 0.0, 1.0]:
+			var blade := box(Vector3(side * 0.18, 0.30, 0), Vector3(0.08, 0.62, 0.08), Color("#66815c"), false)
+			blade.rotation_degrees.z = side * 16.0
+			blade.reparent(grass_root)
+			blade.position = Vector3(side * 0.18, 0.30, 0)
+		foliage_nodes.append(grass_root)
+
 func _tree(pos: Vector3) -> void:
-	box(pos + Vector3(0, 1.3, 0), Vector3(0.55, 2.6, 0.55), Color("#684b35"))
-	var crown := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 1.55
-	sphere.height = 3.0
-	crown.mesh = sphere
-	crown.material_override = mat(Color("#2f7756"), 0.95)
-	crown.position = pos + Vector3(0, 3.0, 0)
-	add_child(crown)
+	box(pos + Vector3(0, 1.45, 0), Vector3(0.62, 2.9, 0.62), Color("#564238"))
+	var branch_a := box(pos + Vector3(-0.34, 2.05, 0), Vector3(0.18, 1.5, 0.18), Color("#5d4738"), false)
+	branch_a.rotation_degrees.z = -34.0
+	var branch_b := box(pos + Vector3(0.36, 2.35, 0.05), Vector3(0.16, 1.25, 0.16), Color("#5d4738"), false)
+	branch_b.rotation_degrees.z = 38.0
+	var crown_root := Node3D.new()
+	crown_root.position = pos + Vector3(0, 3.0, 0)
+	add_child(crown_root)
+	for offset in [Vector3(0, 0.45, 0), Vector3(-0.72, 0.05, 0.08), Vector3(0.72, 0.12, -0.05), Vector3(0, 0.05, 0.65)]:
+		var crown := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = 1.05
+		sphere.height = 2.15
+		crown.mesh = sphere
+		crown.material_override = mat(Color("#315d49"), 0.92)
+		crown.position = offset
+		crown.scale = Vector3(1.0, 0.82, 1.0)
+		crown_root.add_child(crown)
+	foliage_nodes.append(crown_root)
 
 func _add_npc(pos: Vector3, name_text: String, line: String) -> void:
 	var npc := StaticBody3D.new()
@@ -222,13 +291,40 @@ func _add_npc(pos: Vector3, name_text: String, line: String) -> void:
 	cs.position.y = 0.85
 	npc.add_child(cs)
 	var body := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.35
-	capsule.height = 1.5
-	body.mesh = capsule
-	body.material_override = mat(Color("#b46a4d"))
-	body.position.y = 0.9
+	var torso := CapsuleMesh.new()
+	torso.radius = 0.35
+	torso.height = 1.18
+	body.mesh = torso
+	body.material_override = mat(Color("#657d85"), 0.82)
+	body.position = Vector3(0, 1.08, 0)
 	npc.add_child(body)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.31
+	head_mesh.height = 0.62
+	head.mesh = head_mesh
+	head.material_override = mat(Color("#b98569"), 0.92)
+	head.position = Vector3(0, 1.92, 0)
+	npc.add_child(head)
+	var limb := CapsuleMesh.new()
+	limb.radius = 0.10
+	limb.height = 0.75
+	for side in [-1.0, 1.0]:
+		var arm := MeshInstance3D.new()
+		arm.mesh = limb
+		arm.material_override = mat(Color("#536a73"), 0.86)
+		arm.position = Vector3(0.46 * side, 1.08, 0)
+		arm.rotation_degrees.z = -8.0 * side
+		npc.add_child(arm)
+		var leg := MeshInstance3D.new()
+		var leg_mesh := CapsuleMesh.new()
+		leg_mesh.radius = 0.13
+		leg_mesh.height = 0.84
+		leg.mesh = leg_mesh
+		leg.material_override = mat(Color("#3e4b52"), 0.9)
+		leg.position = Vector3(0.19 * side, 0.37, 0)
+		npc.add_child(leg)
+		box(pos + Vector3(0.19 * side, 0.10, -0.04), Vector3(0.28, 0.16, 0.52), Color("#302c2b"), false)
 	npc_nodes.append(npc)
 
 func _add_female_npc(pos: Vector3) -> Node3D:
@@ -272,6 +368,14 @@ func _add_female_npc(pos: Vector3) -> Node3D:
 		arm.position = Vector3(0.34 * side, 1.05, -0.08)
 		arm.rotation_degrees = Vector3(0, 0, -55.0 * side)
 		npc.add_child(arm)
+		var leg := MeshInstance3D.new()
+		var leg_mesh := CapsuleMesh.new()
+		leg_mesh.radius = 0.11
+		leg_mesh.height = 0.62
+		leg.mesh = leg_mesh
+		leg.material_override = mat(Color("#4d3b4e"), 0.88)
+		leg.position = Vector3(0.18 * side, 0.28, 0)
+		npc.add_child(leg)
 	npc_nodes.append(npc)
 	return npc
 
@@ -601,9 +705,11 @@ func _nearest_interactable() -> Node3D:
 
 func _process(delta: float) -> void:
 	world_time += delta
-	for n in get_children():
-		if n is MeshInstance3D and n.mesh is SphereMesh:
-			n.rotation.y = sin(world_time * 0.35 + n.position.x) * 0.035
+	for index in range(foliage_nodes.size()):
+		var foliage := foliage_nodes[index]
+		if is_instance_valid(foliage):
+			foliage.rotation.z = sin(world_time * 0.9 + float(index) * 0.7) * 0.018
+			foliage.rotation.y = sin(world_time * 0.55 + float(index)) * 0.012
 	if intro_open:
 		return
 	_update_follower(delta)

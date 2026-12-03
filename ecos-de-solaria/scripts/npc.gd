@@ -18,6 +18,10 @@ var is_boss := false
 var enemy_type := "sombra"
 var dialogue_text := ""
 var cave_enemy := false
+var left_arm: Node3D
+var right_arm: Node3D
+var left_leg: Node3D
+var right_leg: Node3D
 
 func setup(player: Node3D, is_hostile: bool) -> void:
 	target = player
@@ -88,27 +92,37 @@ func _part(mesh: Mesh, color: Color, pos: Vector3) -> MeshInstance3D:
 
 func _build_visual() -> void:
 	body_visual = Node3D.new()
-	body_visual.name = "CorpoDeMassinha"
+	body_visual.name = "CorpoHumanoideOriginal"
 	add_child(body_visual)
 	var torso := CapsuleMesh.new()
 	torso.radius = 0.42
-	torso.height = 1.15
-	_part(torso, Color("#252b3b") if hostile else Color("#b46a4d"), Vector3(0, 1.12, 0))
+	torso.height = 1.20
+	_part(torso, Color("#252b3b") if hostile else Color("#657d85"), Vector3(0, 1.18, 0))
+	var shoulders := BoxMesh.new()
+	shoulders.size = Vector3(0.98, 0.24, 0.52)
+	_part(shoulders, Color("#30384a") if hostile else Color("#708b8c"), Vector3(0, 1.53, 0))
 	var head := SphereMesh.new()
 	head.radius = 0.38
 	head.height = 0.76
-	_part(head, Color("#c78e6f"), Vector3(0, 1.95, 0))
+	_part(head, Color("#a97763") if hostile else Color("#bd876c"), Vector3(0, 2.02, 0))
 	var arm := CapsuleMesh.new()
 	arm.radius = 0.11
 	arm.height = 0.8
-	_part(arm, Color("#30354d") if hostile else Color("#9d5e49"), Vector3(-0.5, 1.1, 0))
-	_part(arm, Color("#30354d") if hostile else Color("#9d5e49"), Vector3(0.5, 1.1, 0))
+	left_arm = _part(arm, Color("#30354d") if hostile else Color("#536f76"), Vector3(-0.5, 1.12, 0))
+	right_arm = _part(arm, Color("#30354d") if hostile else Color("#536f76"), Vector3(0.5, 1.12, 0))
+	left_arm.rotation_degrees.z = -8.0
+	right_arm.rotation_degrees.z = 8.0
+	var leg := CapsuleMesh.new()
+	leg.radius = 0.13
+	leg.height = 0.86
+	left_leg = _part(leg, Color("#1d2632") if hostile else Color("#3e4d55"), Vector3(-0.21, 0.39, 0))
+	right_leg = _part(leg, Color("#1d2632") if hostile else Color("#3e4d55"), Vector3(0.21, 0.39, 0))
 	var eye := SphereMesh.new()
 	eye.radius = 0.055
 	eye.height = 0.11
-	var eye_mat := Color("#8c7050") if hostile else Color("#ffdb73")
-	_part(eye, eye_mat, Vector3(-0.14, 1.98, -0.34))
-	_part(eye, eye_mat, Vector3(0.14, 1.98, -0.34))
+	var eye_mat := Color("#9b6c3b") if hostile else Color("#d8c08b")
+	_part(eye, eye_mat, Vector3(-0.14, 2.05, -0.34))
+	_part(eye, eye_mat, Vector3(0.14, 2.05, -0.34))
 	base_y = position.y
 
 func _add_wings() -> void:
@@ -166,8 +180,20 @@ func _physics_process(delta: float) -> void:
 			if attack_timer <= 0.0 and horizontal_distance <= 2.05 and target.has_method("take_damage"):
 				target.take_damage(damage)
 				attack_timer = 1.1
-		move_and_slide()
-		body_visual.position.y = (sin(phase * 10.0) * 0.05) + (sin(phase * 2.2) * 0.06 if enemy_type == "morcego" else 0.0)
+			move_and_slide()
+			var moving := velocity.length() > 0.1
+			var stride := sin(phase * (10.0 if speed > 2.0 else 7.0))
+			if moving and enemy_type != "morcego":
+				left_leg.rotation.x = lerp(left_leg.rotation.x, stride * 0.48, delta * 10.0)
+				right_leg.rotation.x = lerp(right_leg.rotation.x, -stride * 0.48, delta * 10.0)
+				left_arm.rotation.x = lerp(left_arm.rotation.x, -stride * 0.25, delta * 9.0)
+				right_arm.rotation.x = lerp(right_arm.rotation.x, stride * 0.25, delta * 9.0)
+			else:
+				left_leg.rotation.x = lerp(left_leg.rotation.x, 0.0, delta * 6.0)
+				right_leg.rotation.x = lerp(right_leg.rotation.x, 0.0, delta * 6.0)
+				left_arm.rotation.x = lerp(left_arm.rotation.x, 0.0, delta * 6.0)
+				right_arm.rotation.x = lerp(right_arm.rotation.x, 0.0, delta * 6.0)
+			body_visual.position.y = (sin(phase * 10.0) * 0.05) + (sin(phase * 2.2) * 0.06 if enemy_type == "morcego" else 0.0)
 		if enemy_type == "goblin" and horizontal_distance < 5.0 and dialogue_timer <= 0.0 and dialogue_text != "":
 			dialogue_timer = 9.0
 			if get_parent().has_method("goblin_near"):

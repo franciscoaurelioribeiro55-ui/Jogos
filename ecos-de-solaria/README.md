@@ -1,6 +1,6 @@
 # Ecos de Solária
 
-Base de um jogo 3D de aventura em **Godot 4.7.2**, com fantasia low-poly, mapa procedural ampliado e foco no renderer Mobile/GL Compatibility.
+Base de um jogo 3D de aventura em **Godot 4.7.2**, com visual procedural realista/cinematográfico, mapa ampliado e foco no renderer Mobile/GL Compatibility.
 
 ## Recursos da versão atual
 
@@ -16,15 +16,16 @@ Base de um jogo 3D de aventura em **Godot 4.7.2**, com fantasia low-poly, mapa p
 - Os três goblins falam perto do jogador com tom triste e desolado: “Sem cor... sem brilho... o chefe levou tudo!”, “O Cristal foi pra baixo... mais fundo...” e “Ele quebrou a luz... agora tudo é cinza...”.
 - NPC Dona Kaka pode ser ativada pela interação e acompanha o jogador até o final da aventura.
 - Ambiente noturno com iluminação de lua e chuva procedural integrada ao mapa.
+- Direção visual sem estética de anime: céu procedural, neblina atmosférica, iluminação com sombras, chão molhado, poças, casas com telhados, janelas iluminadas, árvores com galhos e copas movimentadas pelo vento.
 - Boss final no fim do subterrâneo; cada criatura derrotada concede 5 níveis.
 - Minimap GPS no canto da tela mostrando a posição atual, vila, ruínas e cavernas.
-- Personagem masculino corpulento com camisa verde, pernas, braços, espada detalhada e bolsa traseira que balança durante a corrida.
+- Personagem masculino original com proporções humanas, camisa verde, calça, botas, cinto, chapéu de viajante, espada detalhada e bolsa traseira que balança durante a corrida.
 - Câmera 3D over-the-shoulder muito próxima, levemente deslocada para o lado e inclinada para baixo, usando `SpringArm3D`.
 - Analógico virtual circular no lado esquerdo do Android; ataque, interação, pulo e poderes ficam no lado direito.
 - Arraste a região direita da tela para olhar para os lados e cima/baixo; botão direito do mouse também funciona no computador.
 - A câmera limita o ângulo inferior e usa margem maior no SpringArm3D para impedir que o jogador veja por baixo do solo.
 - Movimento, gravidade, colisões, pulo e ataque de espada com animação e som.
-- Animações procedurais de respiração/idle, balanço de braços e corpo durante a corrida, passos alternados dos pés e estocada para a frente durante o ataque.
+- Animações procedurais de respiração/idle, transferência de peso, balanço de braços e quadril, caminhada e corrida com amplitudes diferentes, passos alternados dos pés e estocada para a frente durante o ataque.
 - Inimigos com corpo, animação de corrida e perseguição ao jogador.
 - As criaturas das sombras perseguem em silêncio; apenas a narração da história do prólogo é reproduzida.
 - Vila de Solária sem inimigos, com NPC feminina em frente a uma casa, pose de mão na cintura, interação e fala com voz feminina de zoação.
