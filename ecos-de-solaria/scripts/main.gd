@@ -36,6 +36,10 @@ var night_light: DirectionalLight3D
 var goblin_voice_players: Array[AudioStreamPlayer] = []
 var foliage_nodes: Array[Node3D] = []
 var donkey: Node3D
+var donkey_legs: Array[MeshInstance3D] = []
+var donkey_saddle: Node3D
+var mount_trigger: Area3D
+var mount_button: Button
 
 func _ready() -> void:
 	_build_environment()
@@ -529,42 +533,87 @@ func _build_donkey() -> void:
 	donkey.position = player.position + Vector3(-2.0, 0.0, 1.4)
 	add_child(donkey)
 	var body := CapsuleMesh.new()
-	body.radius = 0.48
-	body.height = 1.45
-	_mesh_world(body, Color("#75665b"), donkey, Vector3(0, 1.05, 0))
+	body.radius = 0.68
+	body.height = 2.05
+	_mesh_world(body, Color("#75665b"), donkey, Vector3(0, 1.22, 0))
 	var neck := CapsuleMesh.new()
-	neck.radius = 0.29
-	neck.height = 1.05
-	var neck_node := _mesh_world(neck, Color("#817268"), donkey, Vector3(0, 1.7, -0.38))
-	neck_node.rotation_degrees.x = -20.0
+	neck.radius = 0.38
+	neck.height = 1.30
+	var neck_node := _mesh_world(neck, Color("#817268"), donkey, Vector3(0, 1.88, -0.52))
+	neck_node.rotation_degrees.x = -24.0
 	var head := BoxMesh.new()
-	head.size = Vector3(0.58, 0.58, 0.85)
-	_mesh_world(head, Color("#8a786c"), donkey, Vector3(0, 2.25, -0.72))
+	head.size = Vector3(0.72, 0.72, 1.02)
+	_mesh_world(head, Color("#8a786c"), donkey, Vector3(0, 2.52, -1.02))
 	var muzzle := BoxMesh.new()
-	muzzle.size = Vector3(0.42, 0.30, 0.38)
-	_mesh_world(muzzle, Color("#9e8a7b"), donkey, Vector3(0, 2.12, -1.18))
+	muzzle.size = Vector3(0.52, 0.36, 0.44)
+	_mesh_world(muzzle, Color("#9e8a7b"), donkey, Vector3(0, 2.35, -1.56))
 	var ear := CapsuleMesh.new()
-	ear.radius = 0.10
-	ear.height = 0.52
+	ear.radius = 0.13
+	ear.height = 0.70
 	for side in [-1.0, 1.0]:
-		var ear_node := _mesh_world(ear, Color("#66564f"), donkey, Vector3(0.19 * side, 2.7, -0.66))
+		var ear_node := _mesh_world(ear, Color("#66564f"), donkey, Vector3(0.25 * side, 3.10, -0.94))
 		ear_node.rotation_degrees.z = -12.0 * side
 	var leg := CapsuleMesh.new()
-	leg.radius = 0.13
-	leg.height = 1.15
+	leg.radius = 0.18
+	leg.height = 1.45
 	for side in [-1.0, 1.0]:
 		for fore in [-1.0, 1.0]:
-			_mesh_world(leg, Color("#62544d"), donkey, Vector3(0.30 * side, 0.48, 0.32 * fore))
+			donkey_legs.append(_mesh_world(leg, Color("#62544d"), donkey, Vector3(0.42 * side, 0.52, 0.48 * fore)))
 	var tail := CapsuleMesh.new()
-	tail.radius = 0.08
-	tail.height = 0.8
-	var tail_node := _mesh_world(tail, Color("#332d2b"), donkey, Vector3(0, 1.25, 0.78))
-	tail_node.rotation_degrees.x = -25.0
+	tail.radius = 0.11
+	tail.height = 1.0
+	var tail_node := _mesh_world(tail, Color("#332d2b"), donkey, Vector3(0, 1.35, 1.06))
+	tail_node.rotation_degrees.x = -32.0
 	var eye := SphereMesh.new()
-	eye.radius = 0.055
-	eye.height = 0.11
-	_mesh_world(eye, Color("#181615"), donkey, Vector3(-0.20, 2.35, -1.10))
-	_mesh_world(eye, Color("#181615"), donkey, Vector3(0.20, 2.35, -1.10))
+	eye.radius = 0.07
+	eye.height = 0.14
+	_mesh_world(eye, Color("#181615"), donkey, Vector3(-0.25, 2.62, -1.48))
+	_mesh_world(eye, Color("#181615"), donkey, Vector3(0.25, 2.62, -1.48))
+	# Equipamentos de montaria: manta, sela de couro, estribos e cabeçada com rédeas.
+	donkey_saddle = Node3D.new()
+	donkey_saddle.name = "SelaCouroComEstribos"
+	donkey.add_child(donkey_saddle)
+	var blanket := BoxMesh.new()
+	blanket.size = Vector3(1.35, 0.16, 1.55)
+	_mesh_world(blanket, Color("#8c3f2f"), donkey_saddle, Vector3(0, 2.02, 0.05))
+	var seat := CapsuleMesh.new()
+	seat.radius = 0.42
+	seat.height = 1.12
+	var seat_node := _mesh_world(seat, Color("#4a2b1f"), donkey_saddle, Vector3(0, 2.18, 0.0))
+	seat_node.rotation_degrees.x = 90.0
+	var horn := CylinderMesh.new()
+	horn.bottom_radius = 0.17
+	horn.top_radius = 0.06
+	horn.height = 0.40
+	_mesh_world(horn, Color("#5c3827"), donkey_saddle, Vector3(0, 2.50, -0.38))
+	var stirrup := TorusMesh.new()
+	stirrup.inner_radius = 0.18
+	stirrup.outer_radius = 0.25
+	stirrup.rings = 10
+	stirrup.ring_segments = 16
+	for side in [-1.0, 1.0]:
+		var ring := _mesh_world(stirrup, Color("#b88b43"), donkey_saddle, Vector3(0.72 * side, 1.35, 0.10))
+		ring.rotation_degrees.x = 90.0
+	var bridle := TorusMesh.new()
+	bridle.inner_radius = 0.34
+	bridle.outer_radius = 0.40
+	bridle.rings = 12
+	bridle.ring_segments = 18
+	var bridle_node := _mesh_world(bridle, Color("#43261c"), donkey, Vector3(0, 2.48, -1.35))
+	bridle_node.rotation_degrees.x = 90.0
+	var rein := BoxMesh.new()
+	rein.size = Vector3(0.06, 0.06, 1.65)
+	for side in [-1.0, 1.0]:
+		_mesh_world(rein, Color("#4a2a1e"), donkey, Vector3(0.28 * side, 2.28, -0.76))
+	mount_trigger = Area3D.new()
+	mount_trigger.name = "AreaMontaria"
+	mount_trigger.position = Vector3.ZERO
+	var trigger_shape := CollisionShape3D.new()
+	var trigger_sphere := SphereShape3D.new()
+	trigger_sphere.radius = 3.3
+	trigger_shape.shape = trigger_sphere
+	mount_trigger.add_child(trigger_shape)
+	donkey.add_child(mount_trigger)
 
 func _label(text: String, pos: Vector2, size: int, color: Color) -> Label:
 	var l := Label.new()
@@ -620,6 +669,8 @@ func _build_ui() -> void:
 	var attack_button := _button("ESPADA", Vector2(1140, 600), Vector2(118, 58), "attack")
 	attack_button.tooltip_text = "Atacar"
 	_button("CORRER", Vector2(860, 535), Vector2(105, 52), "run")
+	mount_button = _button("MONTAR", Vector2(860, 598), Vector2(105, 52), "mount")
+	mount_button.visible = false
 	var fullscreen := Button.new()
 	fullscreen.text = "TELA CHEIA"
 	fullscreen.position = Vector2(968, 200)
@@ -737,21 +788,34 @@ func _process(delta: float) -> void:
 	_update_follower(delta)
 	var near := _nearest_interactable()
 	_update_status()
-	if near != null and near.has_meta("npc_name"):
+	var donkey_near := donkey != null and player.global_position.distance_to(donkey.global_position) <= 3.5
+	if donkey_near or player.is_mounted:
+		mount_button.visible = true
+		mount_button.text = "DESMONTAR" if player.is_mounted else "MONTAR"
+		prompt.text = "Toque em %s para %s" % [mount_button.text, "sair da sela" if player.is_mounted else "montar no jumento"]
+	elif near != null and near.has_meta("npc_name"):
+		mount_button.visible = false
 		prompt.text = "Toque em INTERAGIR para falar com %s" % near.get_meta("npc_name")
 	elif near != null and near.has_meta("chest"):
+		mount_button.visible = false
 		prompt.text = "Ataque o baú com ESPADA para ganhar ouro"
 	elif near != null and near.has_meta("crystal"):
+		mount_button.visible = false
 		prompt.text = "Toque em INTERAGIR para ativar o cristal"
 	elif in_depth and player.global_position.distance_to(portal_depth.global_position) < 5.0:
+		mount_button.visible = false
 		prompt.text = "Toque em DESCER / SUBIR para voltar"
 	elif not in_depth and player.global_position.distance_to(portal_surface.global_position) < 5.0:
+		mount_button.visible = false
 		prompt.text = "Portal bloqueado: abra %d baús para evoluir" % portal_requirement
 	else:
+		mount_button.visible = false
 		prompt.text = "Arraste a tela para olhar para os lados"
 
 func _update_donkey(delta: float) -> void:
 	if donkey == null or player == null:
+		return
+	if player.is_mounted:
 		return
 	var target := player.global_position - player.global_transform.basis.z * 1.8 + player.global_transform.basis.x * -1.5
 	target.y = 0.05
@@ -761,10 +825,43 @@ func _update_donkey(delta: float) -> void:
 	if travel.length() > 0.08:
 		donkey.rotation.y = lerp_angle(donkey.rotation.y, atan2(-travel.x, -travel.z), delta * 4.0)
 		var stride := sin(world_time * (10.0 if player.run_active else 6.0))
-		for index in range(4):
-			var leg := donkey.get_child(6 + index) as MeshInstance3D
-			if leg:
-				leg.rotation.x = stride * (0.28 if index % 2 == 0 else -0.28)
+		for index in range(donkey_legs.size()):
+			donkey_legs[index].rotation.x = stride * (0.28 if index % 2 == 0 else -0.28)
+
+func mount_donkey() -> void:
+	if player.is_mounted:
+		dismount_donkey()
+		return
+	if player.global_position.distance_to(donkey.global_position) > 3.5:
+		return
+	player.mount_donkey(donkey)
+	dialogue.text = "Você montou no jumento. Use o analógico para guiá-lo."
+
+func dismount_donkey() -> void:
+	var side := donkey.global_transform.basis.x.normalized()
+	player.dismount_donkey(donkey.global_position + side * 1.35 + Vector3(0, 0.65, 0))
+	dialogue.text = "Você desmontou ao lado do jumento."
+
+func move_mounted_donkey(direction: Vector3, running: bool, delta: float) -> void:
+	if donkey == null:
+		return
+	var mount_speed := 8.8 if running else 4.2
+	var desired := (Basis(Vector3.UP, player.yaw) * direction) * mount_speed
+	donkey.global_position += desired * delta
+	donkey.global_position.y = 0.05
+	if direction.length() > 0.05:
+		donkey.rotation.y = lerp_angle(donkey.rotation.y, atan2(-desired.x, -desired.z), delta * 7.0)
+		var stride := sin(world_time * (12.5 if running else 7.5))
+		for index in range(donkey_legs.size()):
+			donkey_legs[index].rotation.x = lerp(donkey_legs[index].rotation.x, stride * (0.58 if index % 2 == 0 else -0.58), delta * 10.0)
+	else:
+		for leg in donkey_legs:
+			leg.rotation.x = lerp(leg.rotation.x, 0.0, delta * 7.0)
+	player.global_position = donkey.global_position + Vector3(0, 1.55, 0)
+	player.visual.rotation.y = donkey.rotation.y
+
+func interact_mount() -> void:
+	mount_donkey()
 
 func toggle_fullscreen() -> void:
 	var mode := DisplayServer.window_get_mode()

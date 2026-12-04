@@ -42,6 +42,9 @@ var animation_time := 0.0
 var attack_anim_timer := 0.0
 var idle_timer := 0.0
 var idle_voice_played := false
+var is_mounted := false
+var mount_target: Node3D
+var player_collision: CollisionShape3D
 
 func _ready() -> void:
 	_collision()
@@ -70,6 +73,7 @@ func _collision() -> void:
 	shape.shape = capsule
 	shape.position.y = 0.90
 	add_child(shape)
+	player_collision = shape
 
 func _mat(color: Color, metallic := 0.0, roughness := 0.72) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -242,6 +246,9 @@ func set_touch(action: String, pressed: bool) -> void:
 		attack()
 	elif action == "run" and pressed:
 		toggle_run()
+	elif action == "mount" and pressed:
+		if get_parent().has_method("interact_mount"):
+			get_parent().interact_mount()
 
 func set_virtual_move(value: Vector2) -> void:
 	virtual_move = value
@@ -298,6 +305,14 @@ func _physics_process(delta: float) -> void:
 	var basis := Basis(Vector3.UP, yaw)
 	var current_speed := speed * (2.35 if run_active else (1.8 if speed_boost_timer > 0.0 else 1.0))
 	var desired := (basis * Vector3(direction.x, 0, direction.z)) * current_speed
+	if is_mounted:
+		if get_parent().has_method("move_mounted_donkey"):
+			get_parent().move_mounted_donkey(direction, run_active or speed_boost_timer > 0.0, delta)
+		_animate_mounted_body(direction.length() > 0.05, run_active, delta)
+		if head_node:
+			head_node.rotation.y = lerp_angle(head_node.rotation.y, clamp(yaw - visual.rotation.y, -0.9, 0.9), delta * 7.0)
+			head_node.rotation.x = lerp(head_node.rotation.x, clamp(pitch * 0.65, -0.5, 0.35), delta * 7.0)
+		return
 	velocity.x = move_toward(velocity.x, desired.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, desired.z, acceleration * delta)
 	if not is_on_floor(): velocity.y -= gravity * delta
@@ -383,7 +398,47 @@ func _animate_body(moving: bool, running: bool, delta: float) -> void:
 		visual.position.y = lerp(visual.position.y, breath * 0.012, delta * 4.0)
 	if attack_anim_timer > 0.0:
 		# Estocada: o braço empurra a espada para a frente.
-		right_arm.rotation.x = lerp(right_arm.rotation.x, -0.72, delta * 18.0)
+			right_arm.rotation.x = lerp(right_arm.rotation.x, -0.72, delta * 18.0)
+
+func _animate_mounted_body(moving: bool, running: bool, delta: float) -> void:
+	var stride := sin(animation_time * (12.5 if running else 7.5)) if moving else 0.0
+	left_leg.rotation.x = lerp(left_leg.rotation.x, 0.35 + stride * 0.18, delta * 8.0)
+	right_leg.rotation.x = lerp(right_leg.rotation.x, 0.35 - stride * 0.18, delta * 8.0)
+	left_arm.rotation.x = lerp(left_arm.rotation.x, -0.30, delta * 8.0)
+	right_arm.rotation.x = lerp(right_arm.rotation.x, -0.30, delta * 8.0)
+	torso_node.rotation.x = lerp(torso_node.rotation.x, -0.08, delta * 6.0)
+	backpack.rotation.z = lerp(backpack.rotation.z, sin(animation_time * 5.0) * 0.04, delta * 6.0)
+
+func mount_donkey(target: Node3D) -> void:
+	if is_mounted:
+		return
+	is_mounted = true
+	mount_target = target
+	velocity = Vector3.ZERO
+	if player_collision:
+		player_collision.disabled = true
+	collision_layer = 0
+	collision_mask = 0
+	visual.rotation.y = target.rotation.y
+
+func dismount_donkey(exit_position: Vector3) -> void:
+	if not is_mounted:
+		return
+	is_mounted = false
+	mount_target = null
+	global_position = exit_position
+	velocity = Vector3.ZERO
+	if player_collision:
+		player_collision.disabled = false
+	collision_layer = 1
+	collision_mask = 1
+	visual.rotation = Vector3.ZERO
+	visual.position = Vector3.ZERO
+	left_leg.rotation = Vector3.ZERO
+	right_leg.rotation = Vector3.ZERO
+	left_arm.rotation = Vector3(0, 0, -8.0)
+	right_arm.rotation = Vector3(0, 0, 8.0)
+	torso_node.rotation = Vector3.ZERO
 
 func take_damage(amount: int) -> void:
 	health = max(health - amount, 0)
