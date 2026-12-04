@@ -544,29 +544,29 @@ func _build_donkey() -> void:
 	body.height = 2.28
 	body.radial_segments = 20
 	body.rings = 8
-	donkey_body_node = _mesh_world(body, Color("#8b5f49"), donkey, Vector3(0, 1.22, 0.04))
+	donkey_body_node = _mesh_world(body, Color("#8b5f49"), donkey, Vector3(0, 1.34, 0.04))
 	var body_node := donkey_body_node
-	body_node.scale = Vector3(1.02, 0.88, 1.78)
+	body_node.scale = Vector3(1.02, 0.80, 1.78)
 	var shoulder := SphereMesh.new()
 	shoulder.radius = 0.56
 	shoulder.height = 1.28
 	shoulder.radial_segments = 20
 	shoulder.rings = 12
-	var shoulder_node := _mesh_world(shoulder, Color("#93654d"), donkey, Vector3(0, 1.30, -0.62))
+	var shoulder_node := _mesh_world(shoulder, Color("#93654d"), donkey, Vector3(0, 1.42, -0.62))
 	shoulder_node.scale = Vector3(1.00, 0.96, 0.88)
 	var neck := CapsuleMesh.new()
 	neck.radius = 0.30
 	neck.height = 1.54
 	neck.radial_segments = 18
 	neck.rings = 7
-	var neck_node := _mesh_world(neck, Color("#875b46"), donkey, Vector3(0, 1.98, -0.62))
+	var neck_node := _mesh_world(neck, Color("#875b46"), donkey, Vector3(0, 2.10, -0.62))
 	neck_node.rotation_degrees.x = -22.0
 	var head := CapsuleMesh.new()
 	head.radius = 0.32
 	head.height = 0.96
 	head.radial_segments = 18
 	head.rings = 7
-	var head_node := _mesh_world(head, Color("#9b6b50"), donkey, Vector3(0, 2.58, -1.12))
+	var head_node := _mesh_world(head, Color("#9b6b50"), donkey, Vector3(0, 2.70, -1.12))
 	head_node.rotation_degrees.x = 90.0
 	head_node.scale = Vector3(0.92, 1.0, 1.18)
 	var muzzle := CapsuleMesh.new()
@@ -574,26 +574,26 @@ func _build_donkey() -> void:
 	muzzle.height = 0.48
 	muzzle.radial_segments = 16
 	muzzle.rings = 6
-	var muzzle_node := _mesh_world(muzzle, Color("#d7b39a"), donkey, Vector3(0, 2.40, -1.66))
+	var muzzle_node := _mesh_world(muzzle, Color("#d7b39a"), donkey, Vector3(0, 2.52, -1.66))
 	muzzle_node.rotation_degrees.x = 90.0
 	var nostril := SphereMesh.new()
 	nostril.radius = 0.055
 	nostril.height = 0.11
-	_mesh_world(nostril, Color("#35251f"), donkey, Vector3(-0.12, 2.45, -1.89))
-	_mesh_world(nostril, Color("#35251f"), donkey, Vector3(0.12, 2.45, -1.89))
+	_mesh_world(nostril, Color("#35251f"), donkey, Vector3(-0.12, 2.57, -1.89))
+	_mesh_world(nostril, Color("#35251f"), donkey, Vector3(0.12, 2.57, -1.89))
 	var ear := CapsuleMesh.new()
 	ear.radius = 0.12
 	ear.height = 0.98
 	ear.radial_segments = 16
 	for side in [-1.0, 1.0]:
-		var ear_node := _mesh_world(ear, Color("#704a3c"), donkey, Vector3(0.23 * side, 3.22, -1.08))
+		var ear_node := _mesh_world(ear, Color("#704a3c"), donkey, Vector3(0.23 * side, 3.34, -1.08))
 		ear_node.rotation_degrees.z = -10.0 * side
 		donkey_ear_nodes.append(ear_node)
 	var inner_ear := CapsuleMesh.new()
 	inner_ear.radius = 0.055
 	inner_ear.height = 0.66
 	for side in [-1.0, 1.0]:
-		var inner_node := _mesh_world(inner_ear, Color("#c78f7d"), donkey, Vector3(0.23 * side, 3.22, -1.12))
+		var inner_node := _mesh_world(inner_ear, Color("#c78f7d"), donkey, Vector3(0.23 * side, 3.34, -1.12))
 		inner_node.rotation_degrees.z = -10.0 * side
 	var leg := CapsuleMesh.new()
 	leg.radius = 0.16
@@ -601,7 +601,7 @@ func _build_donkey() -> void:
 	leg.radial_segments = 16
 	for side in [-1.0, 1.0]:
 		for fore in [-1.0, 1.0]:
-			donkey_legs.append(_mesh_world(leg, Color("#805644"), donkey, Vector3(0.39 * side, 0.82, 0.48 * fore)))
+			donkey_legs.append(_mesh_world(leg, Color("#805644"), donkey, Vector3(0.39 * side, 0.90, 0.48 * fore)))
 			var fetlock := BoxMesh.new()
 			fetlock.size = Vector3(0.30, 0.34, 0.32)
 			_mesh_world(fetlock, Color("#443834"), donkey, Vector3(0.39 * side, 0.18, 0.48 * fore))
@@ -623,34 +623,34 @@ func _build_donkey() -> void:
 	eye.height = 0.14
 	eye.radial_segments = 16
 	eye.rings = 8
-	_mesh_world(eye, Color("#181615"), donkey, Vector3(-0.25, 2.72, -1.50))
-	_mesh_world(eye, Color("#181615"), donkey, Vector3(0.25, 2.72, -1.50))
+	_mesh_world(eye, Color("#181615"), donkey, Vector3(-0.25, 2.84, -1.50))
+	_mesh_world(eye, Color("#181615"), donkey, Vector3(0.25, 2.84, -1.50))
 	# Equipamentos de carga: manta, sela de couro, alforjes, estribos e cabeçada.
 	donkey_saddle = Node3D.new()
 	donkey_saddle.name = "SelaCouroComEstribos"
 	donkey.add_child(donkey_saddle)
 	var blanket := BoxMesh.new()
 	blanket.size = Vector3(1.48, 0.16, 1.64)
-	_mesh_world(blanket, Color("#a66f43"), donkey_saddle, Vector3(0, 2.02, 0.04))
+	_mesh_world(blanket, Color("#a66f43"), donkey_saddle, Vector3(0, 2.14, 0.04))
 	var seat := CapsuleMesh.new()
 	seat.radius = 0.40
 	seat.height = 1.08
-	var seat_node := _mesh_world(seat, Color("#4a2b1f"), donkey_saddle, Vector3(0, 2.16, 0.0))
+	var seat_node := _mesh_world(seat, Color("#4a2b1f"), donkey_saddle, Vector3(0, 2.28, 0.0))
 	seat_node.rotation_degrees.x = 90.0
 	var pack := BoxMesh.new()
 	pack.size = Vector3(0.62, 0.78, 1.02)
 	for side in [-1.0, 1.0]:
-		var pack_node := _mesh_world(pack, Color("#c29b6d"), donkey_saddle, Vector3(0.62 * side, 1.68, 0.10))
+		var pack_node := _mesh_world(pack, Color("#c29b6d"), donkey_saddle, Vector3(0.62 * side, 1.80, 0.10))
 		pack_node.rotation_degrees.z = 5.0 * side
 		donkey_pack_nodes.append(pack_node)
 		var pack_strap := BoxMesh.new()
 		pack_strap.size = Vector3(0.08, 0.88, 1.08)
-		_mesh_world(pack_strap, Color("#4d3022"), donkey_saddle, Vector3(0.62 * side, 1.69, 0.10))
+		_mesh_world(pack_strap, Color("#4d3022"), donkey_saddle, Vector3(0.62 * side, 1.81, 0.10))
 	var horn := CylinderMesh.new()
 	horn.bottom_radius = 0.17
 	horn.top_radius = 0.06
 	horn.height = 0.40
-	_mesh_world(horn, Color("#5c3827"), donkey_saddle, Vector3(0, 2.42, -0.38))
+	_mesh_world(horn, Color("#5c3827"), donkey_saddle, Vector3(0, 2.54, -0.38))
 	var stirrup := TorusMesh.new()
 	stirrup.inner_radius = 0.18
 	stirrup.outer_radius = 0.25
