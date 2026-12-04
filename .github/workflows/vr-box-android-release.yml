@@ -1,0 +1,63 @@
+name: VR Box Living Room Android Release
+
+on:
+  push:
+    tags:
+      - 'vr-box-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.7.2
+    defaults:
+      run:
+        working-directory: vr-box-godot
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Prepare Android export tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq openjdk-17-jdk-headless unzip wget
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz -O /tmp/godot-templates.tpz
+          unzip -j -o /tmp/godot-templates.tpz 'templates/android_debug.apk' 'templates/android_release.apk' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+      - name: Export and sign Android APK
+        run: |
+          mkdir -p builds
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          keytool -genkeypair -v \
+            -keystore /tmp/vr-box-release.keystore \
+            -storepass vr-box-release \
+            -keypass vr-box-release \
+            -alias vr-box-release \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=VR Box Living Room, OU=Release, O=Francisco Aurelio Ribeiro, C=BR"
+          sed -i 's|^package/signed=.*|package/signed=false|' export_presets.cfg
+          godot --headless --path . --export-release Android builds/VRBoxLivingRoom-${GITHUB_REF_NAME}.apk
+          export ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
+          APKSIGNER="$(find "$ANDROID_HOME" /opt/android-sdk /usr/local/lib/android/sdk /usr/lib/android-sdk -type f -path '*/build-tools/*/apksigner' 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then APKSIGNER="$(command -v apksigner || true)"; fi
+          test -n "$APKSIGNER"
+          "$APKSIGNER" sign --ks /tmp/vr-box-release.keystore \
+            --ks-pass pass:vr-box-release \
+            --key-pass pass:vr-box-release \
+            --ks-key-alias vr-box-release \
+            builds/VRBoxLivingRoom-${GITHUB_REF_NAME}.apk
+          "$APKSIGNER" verify --verbose builds/VRBoxLivingRoom-${GITHUB_REF_NAME}.apk
+          sha256sum builds/VRBoxLivingRoom-${GITHUB_REF_NAME}.apk > builds/VRBoxLivingRoom-${GITHUB_REF_NAME}.apk.sha256
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: VR Box Living Room ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            vr-box-godot/builds/VRBoxLivingRoom-${{ github.ref_name }}.apk
+            vr-box-godot/builds/VRBoxLivingRoom-${{ github.ref_name }}.apk.sha256
