@@ -37,6 +37,12 @@ var goblin_voice_players: Array[AudioStreamPlayer] = []
 var foliage_nodes: Array[Node3D] = []
 var donkey: Node3D
 var donkey_legs: Array[MeshInstance3D] = []
+var donkey_ear_nodes: Array[MeshInstance3D] = []
+var donkey_pack_nodes: Array[MeshInstance3D] = []
+var donkey_body_node: MeshInstance3D
+var donkey_velocity := Vector3.ZERO
+var donkey_acceleration := 8.0
+var donkey_braking := 11.0
 var donkey_saddle: Node3D
 var mount_trigger: Area3D
 var mount_button: Button
@@ -532,60 +538,105 @@ func _build_donkey() -> void:
 	donkey.name = "JumentoCompanheiro"
 	donkey.position = player.position + Vector3(-2.0, 0.0, 1.4)
 	add_child(donkey)
+	# Corpo adulto de carga: mais alto, largo e alongado que o protótipo anterior.
 	var body := CapsuleMesh.new()
-	body.radius = 0.68
-	body.height = 2.05
-	_mesh_world(body, Color("#75665b"), donkey, Vector3(0, 1.22, 0))
+	body.radius = 0.72
+	body.height = 2.25
+	donkey_body_node = _mesh_world(body, Color("#8b5f49"), donkey, Vector3(0, 1.34, 0.04))
+	var body_node := donkey_body_node
+	body_node.scale = Vector3(1.28, 0.92, 1.48)
+	var shoulder := SphereMesh.new()
+	shoulder.radius = 0.72
+	shoulder.height = 1.45
+	var shoulder_node := _mesh_world(shoulder, Color("#93654d"), donkey, Vector3(0, 1.42, -0.50))
+	shoulder_node.scale = Vector3(1.08, 0.95, 0.92)
 	var neck := CapsuleMesh.new()
-	neck.radius = 0.38
-	neck.height = 1.30
-	var neck_node := _mesh_world(neck, Color("#817268"), donkey, Vector3(0, 1.88, -0.52))
-	neck_node.rotation_degrees.x = -24.0
-	var head := BoxMesh.new()
-	head.size = Vector3(0.72, 0.72, 1.02)
-	_mesh_world(head, Color("#8a786c"), donkey, Vector3(0, 2.52, -1.02))
-	var muzzle := BoxMesh.new()
-	muzzle.size = Vector3(0.52, 0.36, 0.44)
-	_mesh_world(muzzle, Color("#9e8a7b"), donkey, Vector3(0, 2.35, -1.56))
+	neck.radius = 0.42
+	neck.height = 1.55
+	var neck_node := _mesh_world(neck, Color("#875b46"), donkey, Vector3(0, 2.02, -0.52))
+	neck_node.rotation_degrees.x = -22.0
+	var head := CapsuleMesh.new()
+	head.radius = 0.40
+	head.height = 1.05
+	var head_node := _mesh_world(head, Color("#9b6b50"), donkey, Vector3(0, 2.62, -1.02))
+	head_node.rotation_degrees.x = 90.0
+	head_node.scale = Vector3(0.92, 1.0, 1.18)
+	var muzzle := CapsuleMesh.new()
+	muzzle.radius = 0.28
+	muzzle.height = 0.48
+	var muzzle_node := _mesh_world(muzzle, Color("#d7b39a"), donkey, Vector3(0, 2.42, -1.55))
+	muzzle_node.rotation_degrees.x = 90.0
+	var nostril := SphereMesh.new()
+	nostril.radius = 0.055
+	nostril.height = 0.11
+	_mesh_world(nostril, Color("#35251f"), donkey, Vector3(-0.15, 2.47, -1.78))
+	_mesh_world(nostril, Color("#35251f"), donkey, Vector3(0.15, 2.47, -1.78))
 	var ear := CapsuleMesh.new()
-	ear.radius = 0.13
-	ear.height = 0.70
+	ear.radius = 0.15
+	ear.height = 0.95
 	for side in [-1.0, 1.0]:
-		var ear_node := _mesh_world(ear, Color("#66564f"), donkey, Vector3(0.25 * side, 3.10, -0.94))
-		ear_node.rotation_degrees.z = -12.0 * side
+		var ear_node := _mesh_world(ear, Color("#704a3c"), donkey, Vector3(0.28 * side, 3.34, -0.98))
+		ear_node.rotation_degrees.z = -10.0 * side
+		donkey_ear_nodes.append(ear_node)
+	var inner_ear := CapsuleMesh.new()
+	inner_ear.radius = 0.07
+	inner_ear.height = 0.62
+	for side in [-1.0, 1.0]:
+		var inner_node := _mesh_world(inner_ear, Color("#c78f7d"), donkey, Vector3(0.28 * side, 3.34, -1.02))
+		inner_node.rotation_degrees.z = -10.0 * side
 	var leg := CapsuleMesh.new()
-	leg.radius = 0.18
-	leg.height = 1.45
+	leg.radius = 0.20
+	leg.height = 1.22
 	for side in [-1.0, 1.0]:
 		for fore in [-1.0, 1.0]:
-			donkey_legs.append(_mesh_world(leg, Color("#62544d"), donkey, Vector3(0.42 * side, 0.52, 0.48 * fore)))
+			donkey_legs.append(_mesh_world(leg, Color("#805644"), donkey, Vector3(0.47 * side, 0.75, 0.48 * fore)))
+			var fetlock := BoxMesh.new()
+			fetlock.size = Vector3(0.37, 0.42, 0.38)
+			_mesh_world(fetlock, Color("#443834"), donkey, Vector3(0.47 * side, 0.18, 0.48 * fore))
+			var hoof := BoxMesh.new()
+			hoof.size = Vector3(0.43, 0.18, 0.52)
+			_mesh_world(hoof, Color("#282323"), donkey, Vector3(0.47 * side, 0.04, 0.45 * fore))
 	var tail := CapsuleMesh.new()
 	tail.radius = 0.11
-	tail.height = 1.0
-	var tail_node := _mesh_world(tail, Color("#332d2b"), donkey, Vector3(0, 1.35, 1.06))
-	tail_node.rotation_degrees.x = -32.0
+	tail.height = 1.15
+	var tail_node := _mesh_world(tail, Color("#3b302c"), donkey, Vector3(0, 1.38, 1.22))
+	tail_node.rotation_degrees.x = -42.0
+	var mane := CapsuleMesh.new()
+	mane.radius = 0.10
+	mane.height = 1.45
+	var mane_node := _mesh_world(mane, Color("#3f302c"), donkey, Vector3(0, 2.05, 0.38))
+	mane_node.rotation_degrees.x = -18.0
 	var eye := SphereMesh.new()
 	eye.radius = 0.07
 	eye.height = 0.14
-	_mesh_world(eye, Color("#181615"), donkey, Vector3(-0.25, 2.62, -1.48))
-	_mesh_world(eye, Color("#181615"), donkey, Vector3(0.25, 2.62, -1.48))
-	# Equipamentos de montaria: manta, sela de couro, estribos e cabeçada com rédeas.
+	_mesh_world(eye, Color("#181615"), donkey, Vector3(-0.30, 2.76, -1.40))
+	_mesh_world(eye, Color("#181615"), donkey, Vector3(0.30, 2.76, -1.40))
+	# Equipamentos de carga: manta, sela de couro, alforjes, estribos e cabeçada.
 	donkey_saddle = Node3D.new()
 	donkey_saddle.name = "SelaCouroComEstribos"
 	donkey.add_child(donkey_saddle)
 	var blanket := BoxMesh.new()
-	blanket.size = Vector3(1.35, 0.16, 1.55)
-	_mesh_world(blanket, Color("#8c3f2f"), donkey_saddle, Vector3(0, 2.02, 0.05))
+	blanket.size = Vector3(1.75, 0.18, 1.70)
+	_mesh_world(blanket, Color("#a66f43"), donkey_saddle, Vector3(0, 2.10, 0.04))
 	var seat := CapsuleMesh.new()
-	seat.radius = 0.42
-	seat.height = 1.12
-	var seat_node := _mesh_world(seat, Color("#4a2b1f"), donkey_saddle, Vector3(0, 2.18, 0.0))
+	seat.radius = 0.48
+	seat.height = 1.22
+	var seat_node := _mesh_world(seat, Color("#4a2b1f"), donkey_saddle, Vector3(0, 2.28, 0.0))
 	seat_node.rotation_degrees.x = 90.0
+	var pack := BoxMesh.new()
+	pack.size = Vector3(0.78, 0.92, 1.18)
+	for side in [-1.0, 1.0]:
+		var pack_node := _mesh_world(pack, Color("#c29b6d"), donkey_saddle, Vector3(0.78 * side, 1.72, 0.10))
+		pack_node.rotation_degrees.z = 5.0 * side
+		donkey_pack_nodes.append(pack_node)
+		var pack_strap := BoxMesh.new()
+		pack_strap.size = Vector3(0.10, 1.04, 1.26)
+		_mesh_world(pack_strap, Color("#4d3022"), donkey_saddle, Vector3(0.78 * side, 1.73, 0.10))
 	var horn := CylinderMesh.new()
 	horn.bottom_radius = 0.17
 	horn.top_radius = 0.06
 	horn.height = 0.40
-	_mesh_world(horn, Color("#5c3827"), donkey_saddle, Vector3(0, 2.50, -0.38))
+	_mesh_world(horn, Color("#5c3827"), donkey_saddle, Vector3(0, 2.64, -0.38))
 	var stirrup := TorusMesh.new()
 	stirrup.inner_radius = 0.18
 	stirrup.outer_radius = 0.25
@@ -819,14 +870,39 @@ func _update_donkey(delta: float) -> void:
 		return
 	var target := player.global_position - player.global_transform.basis.z * 1.8 + player.global_transform.basis.x * -1.5
 	target.y = 0.05
-	donkey.global_position = donkey.global_position.lerp(target, delta * 2.2)
 	var travel := target - donkey.global_position
 	travel.y = 0.0
-	if travel.length() > 0.08:
-		donkey.rotation.y = lerp_angle(donkey.rotation.y, atan2(-travel.x, -travel.z), delta * 4.0)
-		var stride := sin(world_time * (10.0 if player.run_active else 6.0))
+	var distance := travel.length()
+	var desired_velocity := Vector3.ZERO
+	if distance > 0.35:
+		var follow_speed := 5.0 if distance < 5.0 else 7.0
+		desired_velocity = travel.normalized() * min(follow_speed, distance * 2.4)
+	var response := donkey_acceleration if desired_velocity.length() > donkey_velocity.length() else donkey_braking
+	donkey_velocity = donkey_velocity.move_toward(desired_velocity, response * delta)
+	donkey.global_position += donkey_velocity * delta
+	donkey.global_position.y = 0.05
+	var moving := donkey_velocity.length() > 0.18
+	if moving:
+		donkey.rotation.y = lerp_angle(donkey.rotation.y, atan2(-donkey_velocity.x, -donkey_velocity.z), delta * 5.5)
+		var gait_speed := 8.5 if donkey_velocity.length() > 5.5 else 6.0
+		var stride := sin(world_time * gait_speed)
 		for index in range(donkey_legs.size()):
-			donkey_legs[index].rotation.x = stride * (0.28 if index % 2 == 0 else -0.28)
+			donkey_legs[index].rotation.x = lerp(donkey_legs[index].rotation.x, stride * (0.32 if index % 2 == 0 else -0.32), delta * 9.0)
+		for index in range(donkey_ear_nodes.size()):
+			donkey_ear_nodes[index].rotation.x = lerp(donkey_ear_nodes[index].rotation.x, sin(world_time * 4.0 + index) * 0.06, delta * 7.0)
+		for index in range(donkey_pack_nodes.size()):
+			donkey_pack_nodes[index].rotation.z = lerp(donkey_pack_nodes[index].rotation.z, 0.06 * sin(world_time * gait_speed + index), delta * 5.0)
+		if donkey_body_node:
+			donkey_body_node.rotation.z = lerp(donkey_body_node.rotation.z, sin(world_time * gait_speed * 0.5) * 0.025, delta * 6.0)
+	else:
+		for leg in donkey_legs:
+			leg.rotation.x = lerp(leg.rotation.x, 0.0, delta * 7.0)
+		for ear in donkey_ear_nodes:
+			ear.rotation.x = lerp(ear.rotation.x, 0.0, delta * 5.0)
+		for pack_node in donkey_pack_nodes:
+			pack_node.rotation.z = lerp(pack_node.rotation.z, 0.0, delta * 5.0)
+		if donkey_body_node:
+			donkey_body_node.rotation.z = lerp(donkey_body_node.rotation.z, sin(world_time * 2.0) * 0.012, delta * 3.0)
 
 func mount_donkey() -> void:
 	if player.is_mounted:
@@ -847,16 +923,30 @@ func move_mounted_donkey(direction: Vector3, running: bool, delta: float) -> voi
 		return
 	var mount_speed := 8.8 if running else 4.2
 	var desired := (Basis(Vector3.UP, player.yaw) * direction) * mount_speed
-	donkey.global_position += desired * delta
+	var response := donkey_acceleration * (1.35 if running else 1.0)
+	donkey_velocity = donkey_velocity.move_toward(desired, response * delta)
+	donkey.global_position += donkey_velocity * delta
 	donkey.global_position.y = 0.05
-	if direction.length() > 0.05:
-		donkey.rotation.y = lerp_angle(donkey.rotation.y, atan2(-desired.x, -desired.z), delta * 7.0)
+	if donkey_velocity.length() > 0.18:
+		donkey.rotation.y = lerp_angle(donkey.rotation.y, atan2(-donkey_velocity.x, -donkey_velocity.z), delta * 7.0)
 		var stride := sin(world_time * (12.5 if running else 7.5))
 		for index in range(donkey_legs.size()):
 			donkey_legs[index].rotation.x = lerp(donkey_legs[index].rotation.x, stride * (0.58 if index % 2 == 0 else -0.58), delta * 10.0)
+		for index in range(donkey_ear_nodes.size()):
+			donkey_ear_nodes[index].rotation.x = lerp(donkey_ear_nodes[index].rotation.x, sin(world_time * 5.0 + index) * 0.10, delta * 8.0)
+		for index in range(donkey_pack_nodes.size()):
+			donkey_pack_nodes[index].rotation.z = lerp(donkey_pack_nodes[index].rotation.z, sin(world_time * (12.5 if running else 7.5) + index) * 0.10, delta * 8.0)
+		if donkey_body_node:
+			donkey_body_node.rotation.z = lerp(donkey_body_node.rotation.z, sin(world_time * (12.5 if running else 7.5)) * 0.045, delta * 8.0)
 	else:
 		for leg in donkey_legs:
 			leg.rotation.x = lerp(leg.rotation.x, 0.0, delta * 7.0)
+		for ear in donkey_ear_nodes:
+			ear.rotation.x = lerp(ear.rotation.x, 0.0, delta * 6.0)
+		for pack_node in donkey_pack_nodes:
+			pack_node.rotation.z = lerp(pack_node.rotation.z, 0.0, delta * 6.0)
+		if donkey_body_node:
+			donkey_body_node.rotation.z = lerp(donkey_body_node.rotation.z, 0.0, delta * 6.0)
 	player.global_position = donkey.global_position + Vector3(0, 1.55, 0)
 	player.visual.rotation.y = donkey.rotation.y
 
