@@ -12,7 +12,11 @@ Aplicativo nativo Godot 4.7.2 para Android, recriado a partir do protótipo WebX
 - Controles do painel: aproximar/afastar tela, modo VR e brilho.
 - Launcher com Google, YouTube e Pydroid 3.
 - Pydroid 3 tenta abrir pelo Intent Android; se o sistema bloquear, abra o app manualmente.
-- Câmera usando o giroscópio/acelerômetro disponível no Android; no computador, botão direito + arraste.
+- Câmera na altura dos olhos de uma pessoa sentada, mirando o centro da tela; iluminação ambiente reforçada para o cenário noturno não ficar escuro.
+- Controle por arraste do dedo na tela para girar 360° sem teclado.
+- Botões grandes na tela: **ATIVAR GIROSCÓPIO**, **ENTRAR NO MODO VR (TELA DIVIDIDA)** e **RECENTRALIZAR VISÃO**.
+- Câmera usando o giroscópio/acelerômetro disponível no Android; no computador, botão direito + arraste continua funcionando.
+- O gaze cursor permanece ativo após arraste ou movimento do giroscópio e seleciona o alvo central depois de 2 segundos.
 - Aplicativo horizontal e em tela cheia no Android.
 
 ## Limite importante do VR Box

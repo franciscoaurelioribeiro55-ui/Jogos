@@ -2,8 +2,8 @@ extends Node3D
 
 var camera: Camera3D
 var yaw := 0.0
-var pitch := -0.08
-var gyro_enabled := true
+var pitch := -0.05
+var gyro_enabled := false
 var vr_box_mode := false
 var screen_z := -5.0
 var room_brightness := 0.38
@@ -13,6 +13,8 @@ var notice: Label
 var gaze_ring: ColorRect
 var launcher_root: Node3D
 var room_light: OmniLight3D
+var touch_look_id := -1
+var touch_last := Vector2.ZERO
 
 const APPS := [
 	{"id": "google", "title": "Google", "subtitle": "Pesquisar na web", "icon": "G", "color": Color("#4285f4")},
@@ -68,8 +70,8 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#030711")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#536c9a")
-	env.ambient_light_energy = 0.48
+	env.ambient_light_color = Color("#9bb8dc")
+	env.ambient_light_energy = 0.82
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.18
@@ -84,15 +86,21 @@ func _build_environment() -> void:
 	room_light = OmniLight3D.new()
 	room_light.position = Vector3(-3.5, 2.6, -0.4)
 	room_light.light_color = Color("#ef9d62")
-	room_light.light_energy = room_brightness
+	room_light.light_energy = 1.25
 	room_light.omni_range = 9.0
 	add_child(room_light)
 	var blue := OmniLight3D.new()
 	blue.position = Vector3(4.0, 2.2, -4.0)
 	blue.light_color = Color("#578dcc")
-	blue.light_energy = 0.82
+	blue.light_energy = 1.15
 	blue.omni_range = 7.0
 	add_child(blue)
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(0, 2.8, 2.5)
+	fill.light_color = Color("#c7d9f2")
+	fill.light_energy = 0.85
+	fill.omni_range = 10.0
+	add_child(fill)
 
 func _build_room() -> void:
 	_box(self, Vector3(0, -0.1, 0), Vector3(14, 0.2, 12), Color("#171827"))
@@ -108,9 +116,9 @@ func _build_room() -> void:
 	# Tela curva visual aproximada por cinco painéis angulados.
 	for i in range(5):
 		var x := float(i - 2) * 1.35
-		var panel := _box(self, Vector3(x, 2.42, screen_z + abs(x) * 0.08), Vector3(1.42, 2.55, 0.12), Color("#071522"), false)
+		var panel := _box(self, Vector3(x, 1.82, screen_z + abs(x) * 0.08), Vector3(1.42, 2.55, 0.12), Color("#071522"), false)
 		panel.rotation_degrees.y = float(i - 2) * -5.0
-	var frame := _box(self, Vector3(0, 2.42, screen_z + 0.14), Vector3(7.3, 2.9, 0.08), Color("#273b4b"), false)
+	var frame := _box(self, Vector3(0, 1.82, screen_z + 0.14), Vector3(7.3, 2.9, 0.08), Color("#273b4b"), false)
 	frame.scale = Vector3(1, 1, 1)
 	# Tapete e luminária decorativa.
 	_box(self, Vector3(0, 0.02, 0.8), Vector3(6.5, 0.04, 3.2), Color("#263044"))
@@ -124,7 +132,8 @@ func _build_room() -> void:
 func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.name = "CameraSentado"
-	camera.position = Vector3(0, 1.42, 4.2)
+	# Altura dos olhos de uma pessoa sentada, olhando para o centro da tela.
+	camera.position = Vector3(0, 1.35, 2.5)
 	camera.rotation = Vector3(pitch, yaw, 0)
 	camera.fov = 72.0
 	add_child(camera)
@@ -167,7 +176,7 @@ func _button_3d(title: String, action: String, pos: Vector3, size := Vector3(1.1
 func _build_launcher() -> void:
 	launcher_root = Node3D.new()
 	launcher_root.name = "SmartTVLauncher"
-	launcher_root.position = Vector3(0, 2.4, screen_z - 0.16)
+	launcher_root.position = Vector3(0, 1.8, screen_z - 0.16)
 	add_child(launcher_root)
 	var title := Label3D.new()
 	title.text = "SMART LIVING ROOM"
@@ -218,11 +227,49 @@ func _build_hud() -> void:
 	notice.add_theme_color_override("font_color", Color("#e9f8ff"))
 	layer.add_child(notice)
 	var info := Label.new()
-	info.text = "VR BOX LIVING ROOM  •  E: selecionar  •  V: MODO VR  •  Sensor: giroscópio"
+	info.text = "VR BOX LIVING ROOM  •  Arraste a tela para olhar  •  Mire por 2 segundos para selecionar"
 	info.position = Vector2(20, 18)
 	info.add_theme_font_size_override("font_size", 15)
 	info.add_theme_color_override("font_color", Color("#a8c7d7"))
 	layer.add_child(info)
+	var gyro_button := _hud_button("ATIVAR GIROSCÓPIO", Vector2(24, 610), Vector2(240, 56))
+	gyro_button.pressed.connect(_activate_gyro)
+	var vr_button := _hud_button("ENTRAR NO MODO VR (TELA DIVIDIDA)", Vector2(278, 610), Vector2(360, 56))
+	vr_button.pressed.connect(_toggle_vr_box)
+	var center_button := _hud_button("RECENTRALIZAR VISÃO", Vector2(650, 610), Vector2(250, 56))
+	center_button.pressed.connect(_recenter_view)
+
+func _hud_button(text: String, pos: Vector2, size: Vector2) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.position = pos
+	button.size = size
+	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_color_override("font_color", Color("#f1fbff"))
+	button.add_theme_color_override("font_hover_color", Color("#ffe0a1"))
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#0c3046", 0.94)
+	style.border_color = Color("#76c9e8")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(10)
+	button.add_theme_stylebox_override("normal", style)
+	layer_add_control(button)
+	return button
+
+func layer_add_control(control: Control) -> void:
+	var hud := get_node_or_null("HUD") as CanvasLayer
+	if hud:
+		hud.add_child(control)
+
+func _activate_gyro() -> void:
+	gyro_enabled = true
+	_show_notice("Giroscópio ativado. Mova o celular para olhar ao redor.")
+
+func _recenter_view() -> void:
+	yaw = 0.0
+	pitch = -0.05
+	camera.rotation = Vector3(pitch, yaw, 0)
+	_show_notice("Visão recentralizada para a tela de cinema.")
 
 func _show_notice(text: String) -> void:
 	if notice:
@@ -236,6 +283,18 @@ func _input(event: InputEvent) -> void:
 		yaw -= event.relative.x * 0.004
 		pitch = clamp(pitch - event.relative.y * 0.003, -0.45, 0.35)
 		camera.rotation = Vector3(pitch, yaw, 0)
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			touch_look_id = event.index
+			touch_last = event.position
+		else:
+			if event.index == touch_look_id:
+				touch_look_id = -1
+	if event is InputEventScreenDrag and event.index == touch_look_id:
+		yaw -= event.relative.x * 0.006
+		pitch = clamp(pitch - event.relative.y * 0.004, -0.45, 0.35)
+		camera.rotation = Vector3(pitch, yaw, 0)
+		touch_last = event.position
 	if event.is_action_pressed("interact"):
 		_activate_gaze()
 	if event.is_action_pressed("vr_toggle"):
